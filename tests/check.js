@@ -32,7 +32,7 @@ SPI.units.forEach((u) => {
   u.types.forEach((t) => {
     const where = u.no + ' ' + u.name + ' / ' + t.name + '(' + t.id + ')';
     const pos = [0, 0, 0, 0, 0];
-    let tries = 0, shifted = 0, built = 0, withWrong = 0, withTwo = 0;
+    let tries = 0, shifted = 0, built = 0, withWrong = 0, withTwo = 0, withThree = 0, ansBiggest = 0, uniqueNum = 0;
     for (let seed = 1; seed <= RUNS; seed++) {
       let q;
       try { q = SPI.build(t, SPI.rng(seed)); } catch (e) { fail(where, '作れない: ' + e.message); continue; }
@@ -70,6 +70,44 @@ SPI.units.forEach((u) => {
         if (Number(s) > 99999) fail(where, '問題文の数が5けたをこえる: ' + s);
       });
 
+      // 7. 間違いの値の数(整数は2つまで、分数は3つまで)
+      const wset = new Set(q.wrongKeys.map(String));
+      const wkey = (c) => (t.kind === 'frac' ? c.v.key() : String(c.v.n));
+      const nWrong = q.choices.filter((c) => !c.ok && wset.has(wkey(c))).length;
+      if (q.choices.filter((c) => c.from === 'wrong').length !== nWrong) fail(where, '間違いの印と値が合わない (seed ' + seed + ')');
+      if (nWrong >= 1) withWrong++;
+      if (nWrong >= 2) withTwo++;
+      if (nWrong >= 3) withThree++;
+
+      // 8. おかしな文字がない
+      if (BAD.test(q.text + q.steps.join(''))) fail(where, '問題文・解き方に NaN など (seed ' + seed + ')');
+      if (!q.steps.length) fail(where, '解き方がない');
+
+      if (t.kind === 'frac') {
+        // 分数の答え(CLAUDE.md の「分数の答えの選択肢」)
+        q.choices.forEach((c) => {
+          if (!(c.v.n > 0 && c.v.n < c.v.d)) fail(where, '0 より大きく 1 より小さくない: ' + c.v);
+          if (SPI.gcd(c.v.n, c.v.d) !== 1) fail(where, '約分した形でない: ' + c.v);
+          if (c.v.d > 240) fail(where, '分母が 240 をこえる: ' + c.v);
+          if (!/class="fr"/.test(c.label)) fail(where, '縦の分数で表示されていない: ' + c.label);
+        });
+        const dens = q.choices.map((c) => c.v.d).sort((x, y) => y - x);
+        if (dens[0] > 3 * dens[1]) fail(where, '1つだけ分母がとびぬけて大きい: ' + q.choices.map((c) => c.v).join(', '));
+        if (q.choices.every((c) => c.ok || c.v.d < q.ans.d)) ansBiggest++;
+        if (nWrong > 3) fail(where, '間違いの値が4つ以上 (seed ' + seed + ')');
+        // 近い分数の分母は、問題の数とその組み合わせ・正解・間違いの分母から
+        const poolSet = new Set(t.denoms(q.p).concat([q.ans.d]).concat(q.wrongKeys.map((k) => Number(String(k).split('/')[1]))));
+        q.choices.forEach((c) => {
+          if (c.from === 'near' && !poolSet.has(c.v.d)) fail(where, '近い分数の分母が問題の数から作られていない: ' + c.v);
+          if (c.from === 'near' && (c.v.lt(q.ans.div(F(3))) || q.ans.mul(F(3)).lt(c.v))) fail(where, '近い分数が正解の 1/3〜3 倍の外: ' + c.v);
+        });
+        // 参考: 正解だけ分子が1、または正解だけ分子が2以上
+        const ones = q.choices.filter((c) => c.v.n === 1);
+        if ((ones.length === 1 && ones[0].ok) || (ones.length === 4 && q.ans.n !== 1)) uniqueNum++;
+        continue;
+      }
+      if (nWrong > 2) fail(where, '間違いの値が3つ以上 (seed ' + seed + ')');
+
       // 5. 5つとも近さの範囲の中(刻み・範囲は決まりどおりにここで計算し直す)
       const a = q.ans.n, sp = expectSpread(t.kind, a);
       if (!sp) { fail(where, '答えの種類 kind が決まっていない: ' + t.kind); continue; }
@@ -88,18 +126,9 @@ SPI.units.forEach((u) => {
       const gaps = [];
       for (let i = 1; i < q.choices.length; i++) gaps.push(q.choices[i].v.num() - q.choices[i - 1].v.num());
       if (Math.max(...gaps) > 3 * Math.min(...gaps) + 1e-9) fail(where, '1つだけ離れた選択肢がある: ' + q.choices.map((c) => c.v).join(', '));
-
-      // 7. 間違いの値は1問に2つまで
-      const wset = new Set(q.wrongKeys);
-      const nWrong = q.choices.filter((c) => !c.ok && wset.has(c.v.n)).length;
-      if (nWrong > 2) fail(where, '間違いの値が3つ以上 (seed ' + seed + ')');
-      if (q.choices.filter((c) => c.from === 'wrong').length !== nWrong) fail(where, '間違いの印と値が合わない (seed ' + seed + ')');
-      if (nWrong >= 1) withWrong++;
-      if (nWrong >= 2) withTwo++;
-
-      // 8. おかしな文字がない
-      if (BAD.test(q.text + q.steps.join(''))) fail(where, '問題文・解き方に NaN など (seed ' + seed + ')');
-      if (!q.steps.length) fail(where, '解き方がない');
+    }
+    if (t.kind === 'frac' && ansBiggest > built * 0.35) {
+      fail(where, '正解が「いちばん大きい分母」の選択肢である割合が 35% をこえる (' + (100 * ansBiggest / built).toFixed(1) + '%)');
     }
     // 10. 正解の位置の偏り(どの位置も 15〜25%)
     pos.forEach((c, i) => {
@@ -111,7 +140,10 @@ SPI.units.forEach((u) => {
       A: pct(pos[0], built), B: pct(pos[1], built), C: pct(pos[2], built), D: pct(pos[3], built), E: pct(pos[4], built),
       '作り直し(平均)': built ? (tries / built).toFixed(2) : '-',
       '間違い1つ以上': pct(withWrong, built),
-      '間違い2つ': pct(withTwo, built)
+      '間違い2つ以上': pct(withTwo, built),
+      '間違い3つ': t.kind === 'frac' ? pct(withThree, built) : '-',
+      '正解の分母が最大': t.kind === 'frac' ? pct(ansBiggest, built) : '-',
+      '(参考)正解だけ分子の形が違う': t.kind === 'frac' ? pct(uniqueNum, built) : '-'
     });
   });
 });

@@ -33,6 +33,8 @@
 <script src="core/engine.js"></script>
 <script src="core/store.js"></script>
 <script src="units/01-sonneki.js"></script>
+<script src="units/02-seisan.js"></script>
+<script src="units/03-bunkatsu.js"></script>
 <script>
 (function () {
   var qs = new URLSearchParams(location.search);
@@ -46,7 +48,8 @@
       for (var s = seed; s < seed + n; s++) {
         var q = SPI.build(t, SPI.rng(s));
         h += '<div class="rv"><div class="hd">' + u.no + '-' + (t.index + 1) + ' ' + t.name + ' ・ 種 ' + s +
-          ' ・ 目安 ' + t.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R) + ' ・ 作り直し ' + q.tries + '回</div>' +
+          ' ・ 目安 ' + t.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + (q.spread ? ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R)
+            : ' ・ 分母の候補 ' + q.denPool.join('・')) + ' ・ 作り直し ' + q.tries + '回</div>' +
           '<p>' + q.text + '</p><div class="box sol">' + q.steps.map(function (x) { return '<div class="step">' + x + '</div>'; }).join('') + '</div><table>';
         q.choices.forEach(function (c, i) {
           h += '<tr class="' + (c.ok ? 'ok' : '') + '"><td class="l">' + SPI.LETTERS[i] + '</td><td class="v">' + c.label + '</td><td>' +

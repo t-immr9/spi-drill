@@ -52,8 +52,91 @@
   // きりのよさ: 刻みで割り切れるかどうかを正解とそろえる
   SPI.sameRound = function (x, a, s) { return (x % s === 0) === (a % s === 0); };
 
+  /* ---- 分数の答え(kind: 'frac')の選択肢 ----
+     2026-12-15 先生の指示。範囲・きりのよさ・差は3倍まで は使わない。
+     約分した形で 0 < 値 < 1。よくある間違いを2〜3個。残りは「近い分数」:
+     分母は問題の数とその組み合わせ(型の denoms(p))と、正解・間違いの分母から。分母はそろえない。
+     値は正解の 1/3 倍〜3 倍。いちばん大きい分母は、2番目に大きい分母の3倍まで(1つだけ目立たないように)。 */
+  SPI.MAX_WRONGS_FRAC = 3;
+  SPI.MAX_DEN = 240;
+  function inUnit(v) { return v.n > 0 && v.n < v.d; }
+  SPI.fracDenPool = function (type, p, ans, wrongVals) {
+    var pool = {};
+    type.denoms(p).concat([ans.d]).concat(wrongVals.map(function (v) { return v.d; })).forEach(function (d) {
+      if (d >= 2 && d <= SPI.MAX_DEN) pool[d] = true;
+    });
+    return Object.keys(pool).map(Number).sort(function (a, b) { return a - b; });
+  };
+  SPI.denSpreadOK = function (dens) {
+    var s = dens.slice().sort(function (a, b) { return b - a; });
+    return s[0] <= 3 * s[1];
+  };
+
+  function arrangeFrac(type, m, k, rng) {
+    var ans = F(m.ans);
+    if (!inUnit(ans) || !type.natural(ans, m.p)) return null;
+    var seen = {}, wrongAll = {}, elig = [], wrongVals = [];
+    seen[ans.key()] = true;
+    m.wrongs.forEach(function (w) {
+      if (!w || w.v == null) return;
+      var v = F(w.v);
+      if (!inUnit(v) || !type.natural(v, m.p)) return;
+      wrongAll[v.key()] = true;
+      if (seen[v.key()]) return;
+      seen[v.key()] = true;
+      wrongVals.push(v);
+      elig.push({ v: v, calc: w.calc, point: w.point });
+    });
+    // 近い分数の候補を、分母ごとに
+    var pool = SPI.fracDenPool(type, m.p, ans, wrongVals);
+    var lo = ans.div(F(3)), hi = ans.mul(F(3));
+    var nearBy = { below: {}, above: {} };
+    pool.forEach(function (d) {
+      for (var a = 1; a < d; a++) {
+        if (SPI.gcd(a, d) !== 1) continue;
+        var v = F(a, d);
+        if (v.lt(lo) || hi.lt(v) || wrongAll[v.key()] || v.eq(ans)) continue;
+        if (!type.natural(v, m.p)) continue;
+        var side = v.lt(ans) ? 'below' : 'above';
+        (nearBy[side][d] = nearBy[side][d] || []).push(v);
+      }
+    });
+    function pickNear(side, used) {
+      var dens = Object.keys(nearBy[side]).filter(function (d) {
+        return nearBy[side][d].some(function (v) { return !used[v.key()]; });
+      });
+      if (!dens.length) return null;
+      var list = nearBy[side][rng.pick(dens)].filter(function (v) { return !used[v.key()]; });
+      return rng.pick(list);    // 分母を先に選んでから分子を選ぶ(大きい分母ばかりにならないように)
+    }
+    for (var att = 0; att < 20; att++) {
+      var maxW = att < 8 ? SPI.MAX_WRONGS_FRAC : att < 14 ? 2 : att < 18 ? 1 : 0;
+      var used = {}, out = [], nb = 0, na = 0, ok = true;
+      used[ans.key()] = true;
+      rng.shuffle(elig).forEach(function (e) {
+        if (out.length >= maxW) return;
+        if (e.v.lt(ans) && nb < k) nb++; else if (ans.lt(e.v) && na < 4 - k) na++; else return;
+        used[e.v.key()] = true;
+        out.push({ v: e.v, from: 'wrong', calc: e.calc, point: e.point });
+      });
+      for (var i = 0; ok && i < k - nb; i++) { var b = pickNear('below', used); if (!b) ok = false; else { used[b.key()] = true; out.push({ v: b, from: 'near' }); } }
+      for (var j = 0; ok && j < 4 - k - na; j++) { var c = pickNear('above', used); if (!c) ok = false; else { used[c.key()] = true; out.push({ v: c, from: 'near' }); } }
+      if (!ok) continue;
+      var dens = out.map(function (o) { return o.v.d; }).concat([ans.d]);
+      if (!SPI.denSpreadOK(dens)) continue;
+      var choices = out.map(function (o) {
+        return { v: o.v, label: type.label(o.v, m.p), ok: false, from: o.from, calc: o.calc, point: o.point };
+      });
+      choices.push({ v: ans, label: type.label(ans, m.p), ok: true, from: 'answer' });
+      choices.sort(function (x, y) { return x.v.cmp(y.v); });
+      return { choices: choices, spread: null, wrongKeys: Object.keys(wrongAll), denPool: pool };
+    }
+    return null;
+  }
+
   // 1問分の選択肢を並べる。作れないときは null
   function arrange(type, m, k, rng) {
+    if (type.kind === 'frac') return arrangeFrac(type, m, k, rng);
     var ans = F(m.ans);
     if (!ans.isInt() || !type.natural(ans, m.p)) return null;
     var a = ans.n, sp = SPI.spreadOf(type.kind, a);
@@ -144,7 +227,7 @@
       return {
         unit: type.unit, type: type.id, name: type.name, time: type.time, kind: type.kind,
         text: m.text, steps: m.steps, p: m.p, ans: F(m.ans),
-        choices: r.choices, answerIndex: ai, spread: r.spread, wrongKeys: r.wrongKeys,
+        choices: r.choices, answerIndex: ai, spread: r.spread, wrongKeys: r.wrongKeys, denPool: r.denPool || null,
         tries: t, want: want, shifted: k !== want
       };
     }

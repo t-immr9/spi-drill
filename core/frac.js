@@ -70,9 +70,15 @@
     return (k >= 0 && k <= 3) ? dec(f) : frac(f);
   }
 
+  // 文字の入った縦の分数(例: x/4)
+  function fracOf(top, bottom) {
+    return '<span class="fr"><span>' + top + '</span><span>' + bottom + '</span></span>';
+  }
+
   SPI.fmt = {
     int: comma,
     frac: frac,
+    fracOf: fracOf,
     dec: dec,
     num: num,
     yen: function (f) { return num(f) + '円'; },
