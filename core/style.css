@@ -101,9 +101,8 @@ button { font: inherit; color: inherit; }
 .fb .time { font-size: 14px; color: var(--sub); margin: 0 0 10px; }
 .box { border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .box h3 { margin: 0 0 4px; font-size: 14px; }
-.why { background: var(--ng-soft); }
-.why .calc { font-weight: 700; margin: 2px 0 4px; }
-.why p { margin: 0; font-size: 15px; }
+.fb .ans { margin: 0 0 2px; font-size: 18px; }
+.fb .ans b { color: var(--ok); }
 .sol { background: var(--bg); border: 1px solid var(--line); }
 .step { padding: 2px 0; }
 .step + .step::before { content: "→ "; color: var(--accent); font-weight: 700; }

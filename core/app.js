@@ -125,9 +125,10 @@
     if (ok) {
       h = '<div class="fb ok"><h2>⭕ 正解!</h2>' + time + steps + nextBtn + '</div>';
     } else {
-      h = '<div class="fb ng"><h2>✕ ざんねん。正解は ' + SPI.LETTERS[q.answerIndex] + ' です。</h2>' + time +
-        '<div class="box why"><h3>' + SPI.LETTERS[i] + ' を選んだ人は、こう計算しています</h3>' +
-        '<div class="calc">' + c.calc + '</div><p>' + c.point + '</p></div>' + steps +
+      // どの選択肢を選んでも同じ表示(選んだ選択肢ごとの説明は出さない)
+      var right = q.choices[q.answerIndex];
+      h = '<div class="fb ng"><h2>✕ 不正解</h2>' +
+        '<p class="ans">正解は <b>' + SPI.LETTERS[q.answerIndex] + '</b> ' + right.label + '</p>' + time + steps +
         (cur.okawari ? nextBtn : '<button class="btn" data-act="okawari">おかわり(数値を変えてもう1問)</button>') + '</div>';
     }
     var fb = document.getElementById('fb');

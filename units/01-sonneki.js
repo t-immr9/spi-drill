@@ -1,5 +1,6 @@
 /* 単元1 損益算。型: 定価 / 割引後の売値 / 利益 / 原価の逆算(型の一覧.md の 1-1〜1-4)
-   数は「答えが整数円になる」ように、原価(100円単位)ときりのよい割合から作る。 */
+   数は「答えが整数円になる」ように、原価(100円単位)ときりのよい割合から作る。
+   wrongs の calc・point は作る人・先生向けのメモ(review.html にだけ出す。生徒には出さない)。 */
 (function (G) {
   var SPI = G.SPI, F = SPI.F, fm = SPI.fmt, n = fm.int;
   var ONE = F(1);
@@ -21,11 +22,11 @@
 
   /* 1-1 定価(原価 → 定価 と、定価 → 原価) */
   var teika = {
-    id: 'teika', name: '定価', time: 60, label: label, natural: natural,
+    id: 'teika', name: '定価', time: 60, kind: 'yen', label: label, natural: natural,
     make: function (r) {
       var R = r.pick([10, 20, 25, 30, 40, 50]);
       var st = r.pick(['pct', 'wari']);
-      var dir = r.pick(['fwd', 'rev']);
+      var dir = r.pick(['fwd', 'fwd', 'rev']);      // 基本(原価 → 定価)を 3分の2
       var C = r.int(3, 30) * 100;
       var P = C * (100 + R) / 100;
       var p = { R: R, st: st, dir: dir, C: C, P: P };
@@ -89,7 +90,7 @@
 
   /* 1-2 割引後の売値 */
   var baika = {
-    id: 'baika', name: '割引後の売値', time: 60, label: label, natural: natural,
+    id: 'baika', name: '割引後の売値', time: 60, kind: 'yen', label: label, natural: natural,
     make: function (r) {
       var s = sale(r, r.pick([true, true, false]));
       var C = r.int(5, 30) * 100, P = C * (100 + s.A) / 100, S = P * (100 - s.B) / 100;
@@ -122,9 +123,9 @@
 
   /* 1-3 利益(1個の品物 と、何個か仕入れて一部を割引きする場面) */
   var rieki = {
-    id: 'rieki', name: '利益', time: 60, label: label, natural: natural,
+    id: 'rieki', name: '利益', time: 60, kind: 'yen', label: label, natural: natural,
     make: function (r) {
-      var kind = r.pick(['one', 'many', 'many']);
+      var kind = r.pick(['one', 'one', 'many']);    // 基本(1個の品物)を 3分の2
       var s = sale(r, true);
       var a = pc(s.A), b = pc(s.B), da = d(s.A), db = d(s.B), ra = rt(s.A, s.st), rb = rt(s.B, s.st);
       if (kind === 'one') {
@@ -180,9 +181,9 @@
 
   /* 1-4 原価の逆算(利益が出た場合と、損をした場合) */
   var genka = {
-    id: 'genka', name: '原価の逆算', time: 60, label: label, natural: natural,
+    id: 'genka', name: '原価の逆算', time: 60, kind: 'yen', label: label, natural: natural,
     make: function (r) {
-      var gain = r.pick([true, true, false]);
+      var gain = r.pick([true, true, false]);       // 基本(利益が出た)を 3分の2
       var s = sale(r, gain);
       var C = r.int(5, 30) * 100, P = C * (100 + s.A) / 100, S = P * (100 - s.B) / 100;
       var a = pc(s.A), b = pc(s.B), da = d(s.A), db = d(s.B), ra = rt(s.A, s.st), rb = rt(s.B, s.st);

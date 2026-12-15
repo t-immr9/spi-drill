@@ -32,7 +32,7 @@ SPI.units.forEach((u) => {
   u.types.forEach((t) => {
     const where = u.no + ' ' + u.name + ' / ' + t.name + '(' + t.id + ')';
     const pos = [0, 0, 0, 0, 0];
-    let tries = 0, shifted = 0, built = 0;
+    let tries = 0, shifted = 0, built = 0, withWrong = 0, withTwo = 0;
     for (let seed = 1; seed <= RUNS; seed++) {
       let q;
       try { q = SPI.build(t, SPI.rng(seed)); } catch (e) { fail(where, '作れない: ' + e.message); continue; }
@@ -60,34 +60,72 @@ SPI.units.forEach((u) => {
       if (oks.length !== 1) fail(where, '正解の選択肢が1つでない');
       else if (!oks[0].v.eq(q.ans) || q.choices[q.answerIndex] !== oks[0]) fail(where, '正解の位置がずれている');
 
-      // 4. 数が自然・5けたまで
-      q.choices.forEach((c) => { if (!t.natural(c.v, q.p)) fail(where, '不自然な値: ' + c.v + ' (seed ' + seed + ')'); });
+      // 4. 数が自然・選択肢に使えない値がない・5けたまで
+      q.choices.forEach((c) => {
+        if (!t.natural(c.v, q.p)) fail(where, '不自然な値: ' + c.v + ' (seed ' + seed + ')');
+        if (c.v.n <= 0) fail(where, '0 以下の選択肢: ' + c.v + ' (seed ' + seed + ')');
+        if ((t.kind === 'yen' || t.kind === 'count' || t.kind === 'pct') && !c.v.isInt()) fail(where, '整数でない選択肢: ' + c.v);
+      });
       (plain(q.text).replace(/,/g, '').match(/\d+(\.\d+)?/g) || []).forEach((s) => {
         if (Number(s) > 99999) fail(where, '問題文の数が5けたをこえる: ' + s);
       });
 
-      // 5. 説明がある・おかしな文字がない
+      // 5. 5つとも近さの範囲の中(刻み・範囲は決まりどおりにここで計算し直す)
+      const a = q.ans.n, sp = expectSpread(t.kind, a);
+      if (!sp) { fail(where, '答えの種類 kind が決まっていない: ' + t.kind); continue; }
+      if (sp.tooRound) fail(where, '丸すぎる正解: ' + a + '(刻み ' + sp.s + ')');
       q.choices.forEach((c) => {
-        if (c.ok) return;
-        if (!c.calc || !c.point) fail(where, 'まちがいの説明がない');
-        if (BAD.test(c.calc + c.point)) fail(where, '説明に NaN など (seed ' + seed + '): ' + c.calc);
+        if (Math.abs(c.v.num() - a) > sp.R + 1e-9) fail(where, '範囲の外の選択肢: ' + c.v + '(正解 ' + a + '、範囲 ±' + sp.R + ')');
       });
+      if (q.spread.s !== sp.s) fail(where, '刻みが決まりと違う: ' + q.spread.s + ' / ' + sp.s + '(正解 ' + a + ')');
+
+      // 6. きりのよさがそろっている(刻みで割り切れるかどうかが正解と同じ)
+      q.choices.forEach((c) => {
+        if ((c.v.n % sp.s === 0) !== (a % sp.s === 0)) fail(where, 'きりのよさがそろっていない: ' + c.v + '(正解 ' + a + '、刻み ' + sp.s + ')');
+      });
+
+      // 6b. となりどうしの差がそろっている(いちばん大きい差は、いちばん小さい差の3倍まで)
+      const gaps = [];
+      for (let i = 1; i < q.choices.length; i++) gaps.push(q.choices[i].v.num() - q.choices[i - 1].v.num());
+      if (Math.max(...gaps) > 3 * Math.min(...gaps) + 1e-9) fail(where, '1つだけ離れた選択肢がある: ' + q.choices.map((c) => c.v).join(', '));
+
+      // 7. 間違いの値は1問に2つまで
+      const wset = new Set(q.wrongKeys);
+      const nWrong = q.choices.filter((c) => !c.ok && wset.has(c.v.n)).length;
+      if (nWrong > 2) fail(where, '間違いの値が3つ以上 (seed ' + seed + ')');
+      if (q.choices.filter((c) => c.from === 'wrong').length !== nWrong) fail(where, '間違いの印と値が合わない (seed ' + seed + ')');
+      if (nWrong >= 1) withWrong++;
+      if (nWrong >= 2) withTwo++;
+
+      // 8. おかしな文字がない
       if (BAD.test(q.text + q.steps.join(''))) fail(where, '問題文・解き方に NaN など (seed ' + seed + ')');
       if (!q.steps.length) fail(where, '解き方がない');
     }
-    // 7. 正解の位置の偏り(どの位置も 10% 以上)
+    // 10. 正解の位置の偏り(どの位置も 15〜25%)
     pos.forEach((c, i) => {
-      if (c < built * 0.10) fail(where, '正解が ' + SPI.LETTERS[i] + ' に入る割合が 10% 未満 (' + (100 * c / built).toFixed(1) + '%)');
+      const r = c / built;
+      if (r < 0.15 || r > 0.25) fail(where, '正解が ' + SPI.LETTERS[i] + ' に入る割合が 15〜25% でない (' + (100 * r).toFixed(1) + '%)');
     });
     rows.push({
       型: u.no + '-' + (t.index + 1) + ' ' + t.name,
       A: pct(pos[0], built), B: pct(pos[1], built), C: pct(pos[2], built), D: pct(pos[3], built), E: pct(pos[4], built),
       '作り直し(平均)': built ? (tries / built).toFixed(2) : '-',
-      '位置を変えた': pct(shifted, built)
+      '間違い1つ以上': pct(withWrong, built),
+      '間違い2つ': pct(withTwo, built)
     });
   });
 });
 function pct(a, b) { return b ? (100 * a / b).toFixed(1) + '%' : '-'; }
+
+// 刻み・範囲の決まり(CLAUDE.md の「刻み・間隔・近さの範囲」)。engine.js とは別に書く
+function expectSpread(kind, a) {
+  const MIN = { yen: 10, count: 1, pct: 1 };
+  if (!(kind in MIN)) return null;
+  let z = 0, x = a;
+  while (x !== 0 && x % 10 === 0) { x /= 10; z++; }
+  const s = kind === 'pct' ? (a % 5 === 0 ? 5 : 1) : Math.max(MIN[kind], Math.pow(10, z));
+  return { s: s, R: Math.max(a / 4, 4 * s), tooRound: s > MIN[kind] && 4 * s > a / 2 };
+}
 
 /* ---- 1回5問の組み方 ---- */
 SPI.units.forEach((u) => {

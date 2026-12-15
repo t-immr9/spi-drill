@@ -1,20 +1,23 @@
 /* 型から1問を作る共通の仕組み。画面がなくても動く(テストから直接呼ぶ)。
 
    型(units/*.js)に書くもの:
-     id, name, time(目安の秒)
+     id, name, time(目安の秒), kind(答えの種類: 'yen' 金額 / 'count' 人数・個数・何通り / 'pct' %)
      make(rng) → { p: 問題の数, ans: 正解(分数), text: 問題文(HTML), steps: [解き方の行],
-                   wrongs: [{ v: 値(分数), calc: 'こう計算しています' の式, point: 'どこがちがうか' }] }
+                   wrongs: [{ v: 値, calc: 'こう計算しています' の式, point: 'どこがちがうか' }] }
+                   (calc と point は作る人・先生向けのメモ。生徒には出さない)
      check(p)  → 正解(make とは別の方法で計算し直す。テストで使う)
      label(v, p) → 選択肢の表示(HTML)
-     natural(v, p) → 数として自然か(正解にも間違いにも使う)
+     natural(v, p) → 数として使えるか(正解にも選択肢にも使う)
 
-   選択肢は小さい順に並べる。正解の位置 k(正解より小さい選択肢の数)を先に決め、
-   正解より小さい間違いを k 個、大きい間違いを 4 − k 個選ぶ。足りなければ数を作り直す。 */
+   選択肢の決まり(CLAUDE.md の「選択肢」):
+     5つとも正解の近く(正解 ± R)に、小さい順。きりのよさを正解とそろえる。
+     正解の位置を先にくじで決め、範囲に入るよくある間違いを2つまで入れ、残りを近い数で埋める。 */
 (function (G) {
   var SPI = G.SPI = G.SPI || {};
   var F = SPI.F;
 
   SPI.MAX_TRIES = 100;
+  SPI.MAX_WRONGS = 2;
   SPI.LETTERS = ['A', 'B', 'C', 'D', 'E'];
   SPI.units = [];
   SPI.unitById = {};
@@ -26,53 +29,122 @@
     SPI.unitById[u.id] = u;
   };
 
-  // 間違いの候補を、数として自然なもの・重ならないものだけにして、正解より小さい組と大きい組に分ける
-  function collect(type, m) {
-    var keys = {}, labels = {};
-    keys[m.ans.key()] = true;
-    labels[type.label(m.ans, m.p)] = true;
-    var below = [], above = [];
+  /* ---- 刻み・間隔・近さの範囲 ---- */
+  function trailingZeros(n) {
+    n = Math.abs(n);
+    var k = 0;
+    while (n !== 0 && n % 10 === 0) { n /= 10; k++; }
+    return k;
+  }
+  var MIN_STEP = { yen: 10, count: 1, pct: 1 };
+
+  // 答え a(正の整数)の 刻み s・間隔 D・範囲 R。丸すぎて使えないときは null
+  SPI.spreadOf = function (kind, a) {
+    if (!(kind in MIN_STEP)) throw new Error('刻みの決まっていない答えの種類: ' + kind);
+    var min = MIN_STEP[kind], s;
+    if (kind === 'pct') s = a % 5 === 0 ? 5 : 1;
+    else s = Math.max(min, Math.pow(10, trailingZeros(a)));
+    if (s > min && 4 * s > a / 2) return null;              // 丸すぎる正解は作り直す
+    var D = Math.max(s, Math.round(a * 0.04 / s) * s);
+    var R = Math.max(a / 4, 4 * s);
+    return { s: s, D: D, R: R };
+  };
+  // きりのよさ: 刻みで割り切れるかどうかを正解とそろえる
+  SPI.sameRound = function (x, a, s) { return (x % s === 0) === (a % s === 0); };
+
+  // 1問分の選択肢を並べる。作れないときは null
+  function arrange(type, m, k, rng) {
+    var ans = F(m.ans);
+    if (!ans.isInt() || !type.natural(ans, m.p)) return null;
+    var a = ans.n, sp = SPI.spreadOf(type.kind, a);
+    if (!sp) return null;
+
+    // 間違いの候補: 使える値すべて(wrongAll)と、範囲に入りきりのよさが同じもの(elig)
+    var wrongAll = {}, elig = [], seen = {};
     m.wrongs.forEach(function (w) {
-      if (!w || !w.v) return;
+      if (!w || w.v == null) return;
       var v = F(w.v);
-      if (!type.natural(v, m.p)) return;
-      var k = v.key(), lb = type.label(v, m.p);
-      if (keys[k] || labels[lb]) return;
-      keys[k] = true; labels[lb] = true;
-      (v.lt(m.ans) ? below : above).push({ v: v, label: lb, calc: w.calc, point: w.point });
+      if (!v.isInt() || !type.natural(v, m.p)) return;
+      var x = v.n;
+      wrongAll[x] = true;
+      if (x === a || seen[x]) return;
+      seen[x] = true;
+      if (Math.abs(x - a) > sp.R || !SPI.sameRound(x, a, sp.s)) return;
+      elig.push({ x: x, calc: w.calc, point: w.point });
     });
-    return { below: below, above: above };
+
+    // 間違いを 2つ → 1つ → 0 と減らしながら、並びが自然になるまで試す
+    for (var att = 0; att < 12; att++) {
+      var r = tryArrange(att < 4 ? SPI.MAX_WRONGS : att < 8 ? 1 : 0);
+      if (r) return r;
+    }
+    return null;
+
+    function tryArrange(maxWrongs) {
+      var used = {}, out = [], nb = 0, na = 0;
+      used[a] = true;
+      rng.shuffle(elig).forEach(function (e) {
+        if (out.length >= maxWrongs) return;
+        if (e.x < a && nb < k) { nb++; } else if (e.x > a && na < 4 - k) { na++; } else return;
+        used[e.x] = true;
+        out.push({ x: e.x, from: 'wrong', calc: e.calc, point: e.point });
+      });
+
+      // 近い数で埋める(正解から外側へ、間隔 D くらいずつ)
+      function fill(dir, need) {
+        var cur = a;
+        for (var guard = 0; need > 0; guard++) {
+          if (guard > 60) return false;
+          var room = Math.floor((sp.R - Math.abs(cur - a)) / need / sp.s);   // 残りが範囲に収まる最大の差
+          var lo = Math.max(1, Math.ceil(0.5 * sp.D / sp.s)), hi = Math.max(lo, Math.floor(1.5 * sp.D / sp.s));
+          hi = Math.min(hi, room);
+          if (hi < 1) return false;
+          lo = Math.min(lo, hi);
+          cur += dir * rng.int(lo, hi) * sp.s;
+          if (used[cur] || wrongAll[cur]) continue;
+          if (!type.natural(F(cur), m.p)) return false;
+          used[cur] = true;
+          out.push({ x: cur, from: 'near' });
+          need--;
+        }
+        return true;
+      }
+      if (!fill(-1, k - nb) || !fill(1, 4 - k - na)) return null;
+
+      var choices = out.map(function (o) {
+        var v = F(o.x);
+        return { v: v, label: type.label(v, m.p), ok: false, from: o.from, calc: o.calc, point: o.point };
+      });
+      choices.push({ v: ans, label: type.label(ans, m.p), ok: true, from: 'answer' });
+      choices.sort(function (x, y) { return x.v.cmp(y.v); });
+      if (!SPI.evenGaps(choices.map(function (c) { return c.v.num(); }))) return null;
+      return { choices: choices, spread: sp, wrongKeys: Object.keys(wrongAll).map(Number) };
+    }
   }
 
-  function canPlace(c, k) { return c.below.length >= k && c.above.length >= 4 - k; }
+  // となりどうしの差がそろっているか(いちばん大きい差は、いちばん小さい差の3倍まで)。
+  // 1つだけ離れた選択肢があると、消去法で外せてしまうため。
+  SPI.MAX_GAP_RATIO = 3;
+  SPI.evenGaps = function (vals) {
+    var g = [];
+    for (var i = 1; i < vals.length; i++) g.push(vals[i] - vals[i - 1]);
+    return Math.max.apply(null, g) <= SPI.MAX_GAP_RATIO * Math.min.apply(null, g) + 1e-9;
+  };
 
   SPI.build = function (type, rng, opt) {
     opt = opt || {};
     var want = opt.target != null ? opt.target : rng.int(0, 4);
     for (var t = 1; t <= SPI.MAX_TRIES; t++) {
+      var k = t <= SPI.MAX_TRIES / 2 ? want : rng.int(0, 4);   // 半分をこえたら位置も引き直す
       var m = type.make(rng);
-      var c = collect(type, m);
-      var k = want;
-      if (!canPlace(c, k)) {
-        if (t <= SPI.MAX_TRIES / 2) continue;
-        // 上限の半分をこえたら、作れる位置ならどこでもよい
-        var ok = [];
-        for (var j = 0; j <= 4; j++) if (canPlace(c, j)) ok.push(j);
-        if (!ok.length) continue;
-        k = rng.pick(ok);
-      }
-      var chosen = rng.shuffle(c.below).slice(0, k).concat(rng.shuffle(c.above).slice(0, 4 - k));
-      var choices = chosen.map(function (w) {
-        return { v: w.v, label: w.label, ok: false, calc: w.calc, point: w.point };
-      });
-      choices.push({ v: m.ans, label: type.label(m.ans, m.p), ok: true });
-      choices.sort(function (a, b) { return a.v.cmp(b.v); });
+      var r = arrange(type, m, k, rng);
+      if (!r) continue;
       var ai = 0;
-      choices.forEach(function (ch, i) { if (ch.ok) ai = i; });
+      r.choices.forEach(function (ch, i) { if (ch.ok) ai = i; });
       return {
-        unit: type.unit, type: type.id, name: type.name, time: type.time,
-        text: m.text, steps: m.steps, p: m.p, ans: m.ans,
-        choices: choices, answerIndex: ai,
+        unit: type.unit, type: type.id, name: type.name, time: type.time, kind: type.kind,
+        text: m.text, steps: m.steps, p: m.p, ans: F(m.ans),
+        choices: r.choices, answerIndex: ai, spread: r.spread, wrongKeys: r.wrongKeys,
         tries: t, want: want, shifted: k !== want
       };
     }

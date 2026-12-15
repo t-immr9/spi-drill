@@ -39,18 +39,18 @@
   var seed = Number(qs.get('seed')) || 1, n = Math.min(50, Number(qs.get('n')) || 3);
   document.querySelector('[name=seed]').value = seed;
   document.querySelector('[name=n]').value = n;
-  var h = '<p class="note">種 ' + seed + ' から ' + n + ' 問ずつ。同じ種なら同じ問題が出ます。</p>';
+  var h = '<p class="note">種 ' + seed + ' から ' + n + ' 問ずつ。同じ種なら同じ問題が出ます。選択肢の「よくある間違い」「近い数」は先生用のメモで、生徒の画面には出ません(生徒がまちがえたときは、どれを選んでも「不正解・正解・正しい解き方」だけ)。</p>';
   SPI.units.forEach(function (u) {
     h += '<h2>' + u.no + ' ' + u.name + '</h2>';
     u.types.forEach(function (t) {
       for (var s = seed; s < seed + n; s++) {
         var q = SPI.build(t, SPI.rng(s));
         h += '<div class="rv"><div class="hd">' + u.no + '-' + (t.index + 1) + ' ' + t.name + ' ・ 種 ' + s +
-          ' ・ 目安 ' + t.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + ' ・ 作り直し ' + q.tries + '回</div>' +
+          ' ・ 目安 ' + t.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R) + ' ・ 作り直し ' + q.tries + '回</div>' +
           '<p>' + q.text + '</p><div class="box sol">' + q.steps.map(function (x) { return '<div class="step">' + x + '</div>'; }).join('') + '</div><table>';
         q.choices.forEach(function (c, i) {
           h += '<tr class="' + (c.ok ? 'ok' : '') + '"><td class="l">' + SPI.LETTERS[i] + '</td><td class="v">' + c.label + '</td><td>' +
-            (c.ok ? '正解' : c.calc + '<br>' + c.point) + '</td></tr>';
+            (c.ok ? '正解' : c.from === 'wrong' ? 'よくある間違い: ' + c.calc + '<br>' + c.point : '<span style="color:var(--sub)">近い数</span>') + '</td></tr>';
         });
         h += '</table></div>';
       }
