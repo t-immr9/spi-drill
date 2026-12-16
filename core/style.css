@@ -128,3 +128,5 @@ button { font: inherit; color: inherit; }
 .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .12em; line-height: 1.15; font-size: .92em; }
 .fr > span { display: block; padding: 0 .2em; }
 .fr > span:first-child { border-bottom: 1.5px solid currentColor; }
+/* 数と単位を行の境目で分けない(「35(通り)」の「通」と「り」が分かれないように。2026-12-16) */
+.nw { white-space: nowrap; }

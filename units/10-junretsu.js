@@ -12,7 +12,7 @@
   function C(v, expr) { return { v: F(v), calc: expr + ' = ' + n(v) }; }
   function label(v) { return n(v.n) + '通り'; }
   function natural(v) { return v.isInt() && v.n > 0 && v.n <= 99999; }
-  function tsuu(v) { return n(v) + '(通り)'; }
+  function tsuu(v) { return '<span class="nw">' + n(v) + '(通り)</span>'; }   // 行の境目で分けない
   // 答えの値ごとに、数の組をまとめる(答えを先にくじで決めるため)
   function byAnswer(list) {
     var m = {};

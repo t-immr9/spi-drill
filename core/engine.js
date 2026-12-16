@@ -5,6 +5,7 @@
        'qty' 道のり・速さ・重さ / 'min' 時間(分) / 'sec' 時間(秒) / 'conc' 濃度(%) / 'frac' 分数)
      kind が 'way' のとき、make は pool(問題の数から作れる値 [{ v, calc }])と bases(倍数の元)も返す。
      make が form(出し方の名前)を返すと、テストが出し方ごとに答えの偏りを確かめる
+     型に keepAnswer: true を書くと、選択肢が作れないとき、同じ問題のまま正解の位置を2回まで引き直す('way' はいつもそうする)
      make の返り値に time を入れると、その問題だけ目安時間を変えられる(出し方ごとに変えるとき)
      make(rng) → { p: 問題の数, ans: 正解(分数), text: 問題文(HTML), steps: [解き方の行],
                    wrongs: [{ v: 値, calc: 'こう計算しています' の式, point: 'どこがちがうか' }] }
@@ -322,7 +323,8 @@
       var r = arrange(type, m, k, rng);
       // 何通り(way)は答えの値が少ないので、作り直すと置きにくい答え(480通りなど)が減る。
       // 同じ問題のまま、正解の位置を2回まで引き直す(答えの値がどれも同じくらい出るように。2026-12-16)
-      for (var again = 0; !r && again < 2 && (m.kind || type.kind) === 'way'; again++) { k = rng.int(0, 4); r = arrange(type, m, k, rng); }
+      // 型に keepAnswer: true があるときも同じにする(確率の小さい答え・1 に近い答え。単元12 で足した)
+      for (var again = 0; !r && again < 2 && ((m.kind || type.kind) === 'way' || type.keepAnswer); again++) { k = rng.int(0, 4); r = arrange(type, m, k, rng); }
       if (!r) continue;
       var ai = 0;
       r.choices.forEach(function (ch, i) { if (ch.ok) ai = i; });
