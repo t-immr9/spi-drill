@@ -93,6 +93,20 @@ SPI.units.forEach((u) => {
       // 時刻の分に0を付けない(「10時05分」でなく「10時5分」。2026-12-16 先生の指示)
       if (/時0\d?分/.test(plain(q.text + q.steps.join('') + q.choices.map((c) => c.label).join('')))) fail(where, '時刻の分に0が付いている (seed ' + seed + ')');
 
+      // 単元13 集合: ベン図の4つの数の合計が全体の人数と同じ。問題文の数と答えは、どれも別の数(2026-12-16 先生の承認)
+      if (u.id === 'shuugou') {
+        const fig = q.steps.find((s) => /<svg class="venn"/.test(s));
+        if (!fig) fail(where, 'ベン図がない (seed ' + seed + ')');
+        else {
+          const parts = [...fig.matchAll(/class="vn[^"]*">(\d+)人</g)].map((m) => Number(m[1]));
+          const total = Number((fig.match(/全体 (\d+)人/) || [])[1]);
+          if (parts.length !== 4 || parts.reduce((a, b) => a + b, 0) !== total) fail(where, 'ベン図の数の合計が全体と合わない (seed ' + seed + ')');
+          if (!(parts.every((x) => x >= 1)) || !new RegExp('class="vn q">' + q.ans.n + '人<').test(fig)) fail(where, 'ベン図の聞かれた部分が正解と合わない (seed ' + seed + ')');
+        }
+        const nums = (plain(q.text).match(/\d+/g) || []).map(Number).concat([q.ans.n]);
+        if (new Set(nums).size !== nums.length) fail(where, '問題文の数と答えに同じ数がある (seed ' + seed + ')');
+      }
+
       if (q.kind === 'frac') {
         // 分数の答え(CLAUDE.md の「分数の答えの選択肢」)
         q.choices.forEach((c) => {

@@ -130,3 +130,15 @@ button { font: inherit; color: inherit; }
 .fr > span:first-child { border-bottom: 1.5px solid currentColor; }
 /* 数と単位を行の境目で分けない(「35(通り)」の「通」と「り」が分かれないように。2026-12-16) */
 .nw { white-space: nowrap; }
+/* ベン図(単元13 集合)。色はポータルの変数を使うので、暗いモードでも同じ見た目になる */
+.venn { display: block; width: 100%; max-width: 300px; margin: 6px auto 2px; }
+.venn .vu { fill: none; stroke: var(--sub); stroke-width: 1.5; }
+.venn .va { fill: var(--accent); fill-opacity: .15; stroke: var(--accent); stroke-width: 2; }
+.venn .vb { fill: var(--ok); fill-opacity: .15; stroke: var(--ok); stroke-width: 2; }
+.venn text { fill: var(--ink); }
+.venn text.vn, .venn .vl { text-anchor: middle; }
+.venn .vl { font-size: 15px; font-weight: 700; }
+.venn .vn { font-size: 16px; font-weight: 700; }
+.venn .vs { font-size: 13px; fill: var(--sub); }
+.venn .q { fill: var(--accent); }   /* 聞かれた部分 */
+.step:has(> .venn)::before { content: none; }   /* 図の行には「→」を付けない */
