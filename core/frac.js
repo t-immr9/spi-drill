@@ -75,7 +75,17 @@
     return '<span class="fr"><span>' + top + '</span><span>' + bottom + '</span></span>';
   }
 
+  // かかった時間(分)の表示: 45分 / 2時間 / 1時間15分
+  function dur(t) {
+    if (t < 60) return t + '分';
+    return Math.floor(t / 60) + '時間' + (t % 60 ? (t % 60) + '分' : '');
+  }
+  // 時刻(0時からの分)の表示: 9時5分 / 10時(分に0を付けない。2026-12-16 先生の指示)
+  function clock(t) { return Math.floor(t / 60) + '時' + (t % 60 ? (t % 60) + '分' : ''); }
+
   SPI.fmt = {
+    dur: dur,
+    clock: clock,
     int: comma,
     frac: frac,
     fracOf: fracOf,

@@ -33,6 +33,7 @@ SPI.units.forEach((u) => {
     const where = u.no + ' ' + u.name + ' / ' + t.name + '(' + t.id + ')';
     const pos = [0, 0, 0, 0, 0];
     let tries = 0, shifted = 0, built = 0, withWrong = 0, withTwo = 0, withThree = 0, ansBiggest = 0, uniqueNum = 0;
+    const times = {};
     for (let seed = 1; seed <= RUNS; seed++) {
       let q;
       try { q = SPI.build(t, SPI.rng(seed)); } catch (e) { fail(where, '作れない: ' + e.message); continue; }
@@ -64,15 +65,18 @@ SPI.units.forEach((u) => {
       q.choices.forEach((c) => {
         if (!t.natural(c.v, q.p)) fail(where, '不自然な値: ' + c.v + ' (seed ' + seed + ')');
         if (c.v.n <= 0) fail(where, '0 以下の選択肢: ' + c.v + ' (seed ' + seed + ')');
-        if ((t.kind === 'yen' || t.kind === 'count' || t.kind === 'pct') && !c.v.isInt()) fail(where, '整数でない選択肢: ' + c.v);
+        if (q.kind !== 'frac' && !c.v.isInt()) fail(where, '整数でない選択肢: ' + c.v);
       });
+      // 目安時間(型ごと。出し方ごとに変えたときはその値)が正の数
+      if (!(q.time > 0)) fail(where, '目安時間がない');
+      times[q.time] = true;
       (plain(q.text).replace(/,/g, '').match(/\d+(\.\d+)?/g) || []).forEach((s) => {
         if (Number(s) > 99999) fail(where, '問題文の数が5けたをこえる: ' + s);
       });
 
       // 7. 間違いの値の数(整数は2つまで、分数は3つまで)
       const wset = new Set(q.wrongKeys.map(String));
-      const wkey = (c) => (t.kind === 'frac' ? c.v.key() : String(c.v.n));
+      const wkey = (c) => (q.kind === 'frac' ? c.v.key() : String(c.v.n));
       const nWrong = q.choices.filter((c) => !c.ok && wset.has(wkey(c))).length;
       if (q.choices.filter((c) => c.from === 'wrong').length !== nWrong) fail(where, '間違いの印と値が合わない (seed ' + seed + ')');
       if (nWrong >= 1) withWrong++;
@@ -82,8 +86,10 @@ SPI.units.forEach((u) => {
       // 8. おかしな文字がない
       if (BAD.test(q.text + q.steps.join(''))) fail(where, '問題文・解き方に NaN など (seed ' + seed + ')');
       if (!q.steps.length) fail(where, '解き方がない');
+      // 時刻の分に0を付けない(「10時05分」でなく「10時5分」。2026-12-16 先生の指示)
+      if (/時0\d?分/.test(plain(q.text + q.steps.join('') + q.choices.map((c) => c.label).join('')))) fail(where, '時刻の分に0が付いている (seed ' + seed + ')');
 
-      if (t.kind === 'frac') {
+      if (q.kind === 'frac') {
         // 分数の答え(CLAUDE.md の「分数の答えの選択肢」)
         q.choices.forEach((c) => {
           if (!(c.v.n > 0 && c.v.n < c.v.d)) fail(where, '0 より大きく 1 より小さくない: ' + c.v);
@@ -109,8 +115,8 @@ SPI.units.forEach((u) => {
       if (nWrong > 2) fail(where, '間違いの値が3つ以上 (seed ' + seed + ')');
 
       // 5. 5つとも近さの範囲の中(刻み・範囲は決まりどおりにここで計算し直す)
-      const a = q.ans.n, sp = expectSpread(t.kind, a);
-      if (!sp) { fail(where, '答えの種類 kind が決まっていない: ' + t.kind); continue; }
+      const a = q.ans.n, sp = expectSpread(q.kind, a);
+      if (!sp) { fail(where, '答えの種類 kind が決まっていない: ' + q.kind); continue; }
       if (sp.tooRound) fail(where, '丸すぎる正解: ' + a + '(刻み ' + sp.s + ')');
       q.choices.forEach((c) => {
         if (Math.abs(c.v.num() - a) > sp.R + 1e-9) fail(where, '範囲の外の選択肢: ' + c.v + '(正解 ' + a + '、範囲 ±' + sp.R + ')');
@@ -138,6 +144,7 @@ SPI.units.forEach((u) => {
     rows.push({
       型: u.no + '-' + (t.index + 1) + ' ' + t.name,
       A: pct(pos[0], built), B: pct(pos[1], built), C: pct(pos[2], built), D: pct(pos[3], built), E: pct(pos[4], built),
+      '目安(秒)': Object.keys(times).join('・'),
       '作り直し(平均)': built ? (tries / built).toFixed(2) : '-',
       '間違い1つ以上': pct(withWrong, built),
       '間違い2つ以上': pct(withTwo, built),
@@ -151,11 +158,11 @@ function pct(a, b) { return b ? (100 * a / b).toFixed(1) + '%' : '-'; }
 
 // 刻み・範囲の決まり(CLAUDE.md の「刻み・間隔・近さの範囲」)。engine.js とは別に書く
 function expectSpread(kind, a) {
-  const MIN = { yen: 10, count: 1, pct: 1 };
+  const MIN = { yen: 10, count: 1, pct: 1, qty: 1, min: 1, sec: 1, conc: 1 };
   if (!(kind in MIN)) return null;
   let z = 0, x = a;
   while (x !== 0 && x % 10 === 0) { x /= 10; z++; }
-  const s = kind === 'pct' ? (a % 5 === 0 ? 5 : 1) : Math.max(MIN[kind], Math.pow(10, z));
+  const s = kind === 'conc' ? 1 : (kind === 'pct' || kind === 'min' || kind === 'sec') ? (a % 5 === 0 ? 5 : 1) : Math.max(MIN[kind], Math.pow(10, z));
   return { s: s, R: Math.max(a / 4, 4 * s), tooRound: s > MIN[kind] && 4 * s > a / 2 };
 }
 

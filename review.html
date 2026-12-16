@@ -18,6 +18,7 @@
   h2 { margin: 24px 0 4px; }
   form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
   input { width: 6em; font: inherit; }
+  form button { font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 8px; padding: 6px 16px; }
 </style>
 </head>
 <body>
@@ -36,6 +37,11 @@
 <script src="units/02-seisan.js"></script>
 <script src="units/03-bunkatsu.js"></script>
 <script src="units/04-daikin.js"></script>
+<script src="units/05-hayasa.js"></script>
+<script src="units/06-tabibito.js"></script>
+<script src="units/07-tsuuka.js"></script>
+<script src="units/08-ryuusui.js"></script>
+<script src="units/09-noudo.js"></script>
 <script>
 (function () {
   var qs = new URLSearchParams(location.search);
@@ -43,13 +49,15 @@
   document.querySelector('[name=seed]').value = seed;
   document.querySelector('[name=n]').value = n;
   var h = '<p class="note">種 ' + seed + ' から ' + n + ' 問ずつ。同じ種なら同じ問題が出ます。選択肢の「よくある間違い」「近い数」は先生用のメモで、生徒の画面には出ません(生徒がまちがえたときは、どれを選んでも「不正解・正解・正しい解き方」だけ)。</p>';
-  SPI.units.forEach(function (u) {
+  // review.html?unit=hayasa のように単元の ID を付けると、その単元だけ出す
+  var only = qs.get('unit');
+  SPI.units.filter(function (u) { return !only || u.id === only; }).forEach(function (u) {
     h += '<h2>' + u.no + ' ' + u.name + '</h2>';
     u.types.forEach(function (t) {
       for (var s = seed; s < seed + n; s++) {
         var q = SPI.build(t, SPI.rng(s));
         h += '<div class="rv"><div class="hd">' + u.no + '-' + (t.index + 1) + ' ' + t.name + ' ・ 種 ' + s +
-          ' ・ 目安 ' + t.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + (q.spread ? ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R)
+          ' ・ 目安 ' + q.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + (q.spread ? ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R)
             : ' ・ 分母の候補 ' + q.denPool.join('・')) + ' ・ 作り直し ' + q.tries + '回</div>' +
           '<p>' + q.text + '</p><div class="box sol">' + q.steps.map(function (x) { return '<div class="step">' + x + '</div>'; }).join('') + '</div><table>';
         q.choices.forEach(function (c, i) {

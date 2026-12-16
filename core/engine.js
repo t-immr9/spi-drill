@@ -1,7 +1,9 @@
 /* 型から1問を作る共通の仕組み。画面がなくても動く(テストから直接呼ぶ)。
 
    型(units/*.js)に書くもの:
-     id, name, time(目安の秒), kind(答えの種類: 'yen' 金額 / 'count' 人数・個数・何通り / 'pct' %)
+     id, name, time(目安の秒), kind(答えの種類: 'yen' 金額 / 'count' 人数・個数・何通り / 'pct' % /
+       'qty' 道のり・速さ / 'min' 時間(分) / 'sec' 時間(秒) / 'conc' 濃度(%) / 'frac' 分数)
+     make の返り値に time を入れると、その問題だけ目安時間を変えられる(出し方ごとに変えるとき)
      make(rng) → { p: 問題の数, ans: 正解(分数), text: 問題文(HTML), steps: [解き方の行],
                    wrongs: [{ v: 値, calc: 'こう計算しています' の式, point: 'どこがちがうか' }] }
                    (calc と point は作る人・先生向けのメモ。生徒には出さない)
@@ -36,13 +38,17 @@
     while (n !== 0 && n % 10 === 0) { n /= 10; k++; }
     return k;
   }
-  var MIN_STEP = { yen: 10, count: 1, pct: 1 };
+  // qty: 道のり・速さ(人数・個数と同じ決まり)/ min: 時間(分。% と同じ決まり。2026-12-16 単元5で足した)
+  // sec: 時間(秒。分と同じ決まり。2026-12-16 単元7で足した)
+  // conc: 濃度(%)。刻みはいつも 1%(10%・15% も丸すぎる正解にしない。2026-12-16 単元9で足した)
+  var MIN_STEP = { yen: 10, count: 1, pct: 1, qty: 1, min: 1, sec: 1, conc: 1 };
 
   // 答え a(正の整数)の 刻み s・間隔 D・範囲 R。丸すぎて使えないときは null
   SPI.spreadOf = function (kind, a) {
     if (!(kind in MIN_STEP)) throw new Error('刻みの決まっていない答えの種類: ' + kind);
     var min = MIN_STEP[kind], s;
-    if (kind === 'pct') s = a % 5 === 0 ? 5 : 1;
+    if (kind === 'conc') s = 1;
+    else if (kind === 'pct' || kind === 'min' || kind === 'sec') s = a % 5 === 0 ? 5 : 1;
     else s = Math.max(min, Math.pow(10, trailingZeros(a)));
     if (s > min && 4 * s > a / 2) return null;              // 丸すぎる正解は作り直す
     var D = Math.max(s, Math.round(a * 0.04 / s) * s);
@@ -136,10 +142,11 @@
 
   // 1問分の選択肢を並べる。作れないときは null
   function arrange(type, m, k, rng) {
-    if (type.kind === 'frac') return arrangeFrac(type, m, k, rng);
+    var kind = m.kind || type.kind;     // make が kind を返したときは、その問題だけ答えの種類を変える(5-1 など)
+    if (kind === 'frac') return arrangeFrac(type, m, k, rng);
     var ans = F(m.ans);
     if (!ans.isInt() || !type.natural(ans, m.p)) return null;
-    var a = ans.n, sp = SPI.spreadOf(type.kind, a);
+    var a = ans.n, sp = SPI.spreadOf(kind, a);
     if (!sp) return null;
 
     // 間違いの候補: 使える値すべて(wrongAll)と、範囲に入りきりのよさが同じもの(elig)
@@ -225,7 +232,8 @@
       var ai = 0;
       r.choices.forEach(function (ch, i) { if (ch.ok) ai = i; });
       return {
-        unit: type.unit, type: type.id, name: type.name, time: type.time, kind: type.kind,
+        // 目安時間は型ごと(type.time)。make が time を返したときは、その出し方の時間を使う
+        unit: type.unit, type: type.id, name: type.name, time: m.time || type.time, kind: m.kind || type.kind,
         text: m.text, steps: m.steps, p: m.p, ans: F(m.ans),
         choices: r.choices, answerIndex: ai, spread: r.spread, wrongKeys: r.wrongKeys, denPool: r.denPool || null,
         tries: t, want: want, shifted: k !== want
