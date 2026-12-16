@@ -170,19 +170,28 @@
         if (t1.isInt() && t2.isInt()) list.whole.push(d);
         else if (t1.mul(F(2)).isInt() && t2.mul(F(2)).isInt()) list.half.push(d);
       }
-      if (list.whole.length) HEIKIN.whole.push([v1, v2, list.whole]);
-      if (list.half.length) HEIKIN.half.push([v1, v2, list.half]);
+      if (list.whole.length) HEIKIN.whole.push([v1, v2, list.whole, H.n]);
+      if (list.half.length) HEIKIN.half.push([v1, v2, list.half, H.n]);
     }
   })();
+  // 答え(平均の速さ)を先にくじで決める。組を先に選ぶと、組の多い時速 15 km が 2割をこえていた(2026-12-16。単元1〜9 の見直し)
+  function heikinKey(c) { return c[3]; }
+  // 30分の出る形は、時速 28・35 km を出さない(速さの組と道のりが1通りずつしかなく、同じ問題ばかりになるため。
+  // 答えが 9種類になり、「どの値も同じくらい出る」で確かめる)
+  var HEIKIN_T = {
+    whole: SPI.answerTable(HEIKIN.whole, heikinKey, 'qty'),
+    half: SPI.answerTable(HEIKIN.half.filter(function (c) { return c[3] !== 28 && c[3] !== 35; }), heikinKey, 'qty')
+  };
 
   var heikin = {
-    id: 'heikin', name: '往復の平均の速さ', time: 45, kind: 'qty',
+    id: 'heikin', name: '往復の平均の速さ', time: 45, kind: 'qty', keepAnswer: true,
+    answers: { whole: HEIKIN_T.whole.values, half: HEIKIN_T.half.values },
     label: function (v) { return '時速 ' + n(v.n) + ' km'; },
     natural: function (v) { return isPosInt(v) && v.n <= 999; },
     make: function (r) {
       // 速さは 4〜60 km、片道 10〜300 km(5 km 単位)、片道の時間は 6 時間まで
       var half = r.int(1, 3) === 3;
-      var c = r.pick(half ? HEIKIN.half : HEIKIN.whole), v1 = c[0], v2 = c[1], d = r.pick(c[2]);
+      var c = SPI.pickByAnswer(r, half ? HEIKIN_T.half : HEIKIN_T.whole), v1 = c[0], v2 = c[1], d = r.pick(c[2]);
       var t1 = F(d, v1), t2 = F(d, v2), H = F(2 * v1 * v2, v1 + v2);
       var T = t1.add(t2), avg = H.n;
       var text = 'A 地点と B 地点の間の ' + d + ' km を、行きは時速 ' + v1 + ' km、帰りは時速 ' + v2 + ' km で往復した。往復の平均の速さは時速何 km か。';
@@ -199,7 +208,7 @@
         W(v1 + v2, v1 + ' + ' + v2, '速さを足しています。'),
         W(T, fr(t1) + ' + ' + fr(t2), 'かかった時間を答えています。')
       ];
-      return { p: { d: d, v1: v1, v2: v2 }, ans: F(avg), text: text, steps: steps, wrongs: wrongs };
+      return { form: half ? 'half' : 'whole', p: { d: d, v1: v1, v2: v2 }, ans: F(avg), text: text, steps: steps, wrongs: wrongs };
     },
     check: function (p) {
       // 分に直して計算する: 往復の道のり ÷ 往復の時間(分) × 60

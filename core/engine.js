@@ -62,6 +62,21 @@
     var R = Math.max(a / 4, 4 * s);
     return { s: s, D: D, R: R };
   };
+  // 答えを先にくじで決めるための表。list は数の組の一覧で、key(o) がその組の答え。
+  // kind を渡すと、丸すぎる正解(選択肢が作れず、作り直しになる答え)をはじめから除く(2026-12-16。単元1〜9 の見直しで足した)
+  SPI.answerTable = function (list, key, kind) {
+    var map = {}, values = [];
+    list.forEach(function (o) {
+      var a = key(o);
+      if (kind && !SPI.spreadOf(kind, a)) return;
+      var k = String(a);
+      if (!map[k]) { map[k] = []; values.push(k); }
+      map[k].push(o);
+    });
+    return { values: values, map: map };
+  };
+  // 答えを等しい確率で選び、その答えになる組から1つ選ぶ
+  SPI.pickByAnswer = function (r, t) { return r.pick(t.map[r.pick(t.values)]); };
   // きりのよさ: 刻みで割り切れるかどうかを正解とそろえる
   SPI.sameRound = function (x, a, s) { return (x % s === 0) === (a % s === 0); };
 

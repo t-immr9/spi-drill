@@ -24,9 +24,6 @@ function fail(where, msg) {
   const k = where + ': ' + msg;
   failMsgs[k] = (failMsgs[k] || 0) + 1;
 }
-// 警告(合否には入れない。単元1〜9 の答えの偏り。まとめて直すまで)
-const warnMsgs = [];
-function warn(where, msg) { warnMsgs.push(where + ': ' + msg); }
 function plain(html) { return String(html).replace(/<[^>]*>/g, ' '); }
 const BAD = /NaN|undefined|Infinity|null|\[object/;
 
@@ -175,7 +172,7 @@ SPI.units.forEach((u) => {
       if (Math.max(...gaps) > 3 * Math.min(...gaps) + 1e-9) fail(where, '1つだけ離れた選択肢がある: ' + q.choices.map((c) => c.v).join(', '));
     }
     // 11. 答えの値の偏り(出し方ごと)。値が10種類以上なら1つの値が 10% まで、10種類未満ならどの値も同じくらい
-    //     (1/値の数 の 0.5〜1.5 倍)。単元10からは合否に入れる。単元1〜9 は、まとめて直すまで「警告」として出すだけ(2026-12-16 先生の指示)
+    //     (1/値の数 の 0.5〜1.5 倍)。全単元で合否に入れる(単元1〜9 は 2026-12-16 に答えを先にくじで決める形に直してから。先生の指示)
     //     くじのばらつきで 10% 前後まで振れないように、問題を作るだけの数え方で 種 1〜DIST_RUNS を使う
     for (let seed = 1; seed <= DIST_RUNS; seed++) {
       let q; try { q = SPI.build(t, SPI.rng(seed)); } catch (e) { continue; }
@@ -194,12 +191,11 @@ SPI.units.forEach((u) => {
       const top = vals.reduce((x, y) => (m[x] >= m[y] ? x : y));
       const share = m[top] / tot;
       worst += (worst ? ' ' : '') + top + ':' + (100 * share).toFixed(1) + '%(' + vals.length + ')';
-      const judge = u.no >= 10 ? fail : warn;
       if (vals.length >= 10) {
-        if (share > 0.10) judge(where, '答えの値 ' + top + ' が出し方「' + fk + '」の 10% をこえる (' + (100 * share).toFixed(1) + '%)');
+        if (share > 0.10) fail(where, '答えの値 ' + top + ' が出し方「' + fk + '」の 10% をこえる (' + (100 * share).toFixed(1) + '%)');
       } else {
         const exp = tot / vals.length;
-        vals.forEach((v) => { if (m[v] < 0.5 * exp || m[v] > 1.5 * exp) judge(where, '答えの値 ' + v + ' の出方が同じくらいでない(出し方「' + fk + '」 ' + m[v] + ' 回 / 平均 ' + exp.toFixed(0) + ' 回)'); });
+        vals.forEach((v) => { if (m[v] < 0.5 * exp || m[v] > 1.5 * exp) fail(where, '答えの値 ' + v + ' の出方が同じくらいでない(出し方「' + fk + '」 ' + m[v] + ' 回 / 平均 ' + exp.toFixed(0) + ' 回)'); });
       }
     });
     if (t.kind === 'frac' && ansBiggest > built * 0.35) {
@@ -309,10 +305,6 @@ function memStorage() {
 /* ---- 結果 ---- */
 console.log('正解の位置(種 1〜' + RUNS + ')');
 console.table(rows);
-if (warnMsgs.length) {
-  console.log('\n警告 ' + warnMsgs.length + ' 件(合否には入れない。単元1〜9 の答えの偏り。単元13まで作ったあと、まとめて直す):');
-  warnMsgs.forEach((k) => console.log('  ! ' + k));
-}
 if (fails) {
   console.log('\n失敗 ' + fails + ' 件:');
   Object.keys(failMsgs).slice(0, 60).forEach((k) => console.log('  ✗ ' + k + (failMsgs[k] > 1 ? ' ×' + failMsgs[k] : '')));

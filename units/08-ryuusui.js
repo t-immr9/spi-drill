@@ -87,11 +87,23 @@
   var WHY = '上り = 静水時 − 流れ、下り = 静水時 + 流れ。たすと流れが消えて 2×静水時、引くと静水時が消えて 2×流れ';
   function kmh(v) { return '時速 ' + n(v.n) + ' km'; }
 
+  // 8-2 は答え(静水時の速さ s)を先にくじで決める。流れの速さを先に決めると、s を選べる数が c によってちがうので、
+  // 時速 28 km などが多くなっていた(2026-12-16。単元1〜9 の見直し)。数の決まりは makeRiver と同じ
+  var SEISUI = [];
+  for (var sc = 1; sc <= 8; sc++) for (var ss = 11; ss <= 30; ss++) {
+    if (ss % 10 === 0 || 3 * sc > ss) continue;
+    var su = ss - sc, sv = ss + sc, sL = su * sv / gcd(su, sv), sds = [];
+    for (var sd = sL; sd <= 200; sd += sL) if (sd / su <= 10) sds.push(sd);
+    if (sds.length) SEISUI.push({ s: ss, c: sc, ds: sds });
+  }
+  var SEISUI_T = SPI.answerTable(SEISUI, function (o) { return o.s; }, 'qty');
   var seisui = {
-    id: 'seisui', name: '静水時の速さ', time: 60, kind: 'qty', label: kmh,
+    id: 'seisui', name: '静水時の速さ', time: 60, kind: 'qty', label: kmh, keepAnswer: true,
+    answers: { qty: SEISUI_T.values },
     natural: function (v) { return isPosInt(v) && v.n <= 200; },
     make: function (r) {
-      var m = makeRiver(r, 1, 8, 11);
+      var o = SPI.pickByAnswer(r, SEISUI_T), d = r.pick(o.ds);
+      var m = { s: o.s, c: o.c, u: o.s - o.c, v: o.s + o.c, d: d, t1: d / (o.s - o.c), t2: d / (o.s + o.c) };
       var text = riverText(m) + 'この船の静水時の速さは時速何 km か。';
       var steps = [WHY, riverSpeeds(m),
         '静水時の速さを x とすると 上り + 下り = 2x なので 2x = ' + m.u + ' + ' + m.v + ' = ' + (m.u + m.v) + ' より x = ' + m.s];

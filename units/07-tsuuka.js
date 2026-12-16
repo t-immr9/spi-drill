@@ -54,19 +54,26 @@
   };
 
   /* 7-2 すれ違い(基本。3回に2回)と追いこし(3回に1回) */
+  // 数の組の一覧: 秒速 10〜30 m、長さ 100〜300 m(10 m 単位)、かかる時間 6〜90 秒。
+  // 答え(秒)を先にくじで決める。組を先に選ぶと、組の多い 8 秒が 1割をこえていた(2026-12-16。単元1〜9 の見直し)
+  var SR = { pass: [], over: [] };
+  for (var s1 = 10; s1 <= 30; s1++) for (var s2 = 10; s2 <= 30; s2++) for (var L1 = 100; L1 <= 300; L1 += 10) for (var L2 = 100; L2 <= 300; L2 += 10) {
+    [false, true].forEach(function (ov) {
+      if (ov ? s2 <= s1 : s1 === s2) return;           // 追いこしは後ろの B が速い
+      var rl = ov ? s2 - s1 : s1 + s2, sum = L1 + L2;
+      if (sum % rl !== 0) return;
+      var tt = sum / rl;
+      if (tt >= 6 && tt <= 90 && okTime(tt)) SR[ov ? 'over' : 'pass'].push([s1, s2, L1, L2, tt]);
+    });
+  }
+  function srKey(c) { return c[4]; }
+  var SR_T = { pass: SPI.answerTable(SR.pass, srKey, 'sec'), over: SPI.answerTable(SR.over, srKey, 'sec') };
   var surechigai = {
-    id: 'surechigai', name: 'すれ違い・追いこし', time: 60, kind: 'sec', label: label, natural: natural,
+    id: 'surechigai', name: 'すれ違い・追いこし', time: 60, kind: 'sec', label: label, natural: natural, keepAnswer: true,
+    answers: { pass: SR_T.pass.values, over: SR_T.over.values },
     make: function (r) {
-      var over = r.int(1, 3) === 3, v1, v2, T1, T2, S, rel, t;
-      for (;;) {
-        v1 = r.int(10, 30); v2 = r.int(10, 30);
-        if (over ? v2 <= v1 : v1 === v2) continue;      // 追いこしは後ろの B が速い
-        T1 = 10 * r.int(10, 30); T2 = 10 * r.int(10, 30);
-        S = T1 + T2; rel = over ? v2 - v1 : v1 + v2;
-        if (S % rel !== 0) continue;
-        t = S / rel;
-        if (t >= 6 && t <= 90 && okTime(t)) break;
-      }
+      var over = r.int(1, 3) === 3, c = SPI.pickByAnswer(r, over ? SR_T.over : SR_T.pass);
+      var v1 = c[0], v2 = c[1], T1 = c[2], T2 = c[3], S = T1 + T2, rel = over ? v2 - v1 : v1 + v2, t = c[4];
       var text = over
         ? '同じ向きに走る、長さ ' + T1 + ' m・秒速 ' + v1 + ' m の列車 A を、後ろから長さ ' + T2 + ' m・秒速 ' + v2 + ' m の列車 B が追いこす。B が A に追いついてから追いこし終わるまで何秒かかるか。'
         : '長さ ' + T1 + ' m・秒速 ' + v1 + ' m の列車 A と、長さ ' + T2 + ' m・秒速 ' + v2 + ' m の列車 B が、反対方向から来てすれ違う。出会ってから離れるまで何秒かかるか。';
@@ -81,7 +88,7 @@
         W(F(T1, rel), T1 + ' ÷ ' + rel, '列車 A の長さだけで計算しています。'),
         W(F(T2, rel), T2 + ' ÷ ' + rel, '列車 B の長さだけで計算しています。')
       ];
-      return { p: { over: over, v1: v1, v2: v2, T1: T1, T2: T2 }, ans: F(t), text: text, steps: steps, wrongs: wrongs };
+      return { form: over ? 'over' : 'pass', p: { over: over, v1: v1, v2: v2, T1: T1, T2: T2 }, ans: F(t), text: text, steps: steps, wrongs: wrongs };
     },
     check: function (p) {
       // 1秒ずつ動かし、2本の動いた道のりの和(すれ違い)か差(追いこし)が、2本の長さの和になるところを探す

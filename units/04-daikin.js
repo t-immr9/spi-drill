@@ -12,18 +12,22 @@
     ['りんご', 'なし', '個'], ['みかん', 'りんご', '個'], ['えんぴつ', 'ボールペン', '本'],
     ['ノート', 'ファイル', '冊'], ['シール', 'カード', '枚'], ['おにぎり', 'パン', '個']
   ];
+  // 答え(聞かれたほうの個数)を先にくじで決める: 5〜14 個(10 個は丸すぎる正解になるので入れない)。
+  // 全体の個数を先に決めると 5 個が多くなっていた(2026-12-16。単元1〜9 の見直し)
+  var TK_ANS = [5, 6, 7, 8, 9, 11, 12, 13, 14];
   var tsurukame = {
-    id: 'tsurukame', name: 'つるかめ算', time: 60, kind: 'count',
+    id: 'tsurukame', name: 'つるかめ算', time: 60, kind: 'count', keepAnswer: true,
+    answers: { count: TK_ANS },
     label: function (v, p) { return n(v.n) + p.u; },
     // 選択肢は 1 個以上、全部の個数 − 1 個まで(どちらの品物も1個以上は買っている)
     natural: function (v, p) { return isPosInt(v) && v.n <= p.N - 1; },
     make: function (r) {
       var lo = r.int(5, 12) * 10, hi = lo + r.int(2, 8) * 10;   // 安いほう 50〜120円、高いほうは 20〜80円高い
-      var N = r.int(12, 20);
-      var x = r.int(5, N - 5), y = N - x;                       // x 安いほうの個数、y 高いほうの個数(どちらも 5 個以上)
+      var askLow = r.int(0, 1) === 0, a = r.pick(TK_ANS);
+      var N = r.int(Math.max(12, a + 5), 20);                   // 全部で 12〜20 個。もう一方も 5 個以上
+      var x = askLow ? a : N - a, y = N - x;                    // x 安いほうの個数、y 高いほうの個数
       var T = lo * x + hi * y, d = hi - lo;
       var pr = r.pick(PAIRS), u = pr[2];
-      var askLow = r.int(0, 1) === 0;
       var ask = askLow ? pr[0] : pr[1];
       var text = '1' + u + ' ' + n(lo) + ' 円の' + pr[0] + 'と 1' + u + ' ' + n(hi) + ' 円の' + pr[1] + 'を合わせて ' + N + ' ' + u +
         '買い、代金は ' + n(T) + ' 円だった。' + ask + 'は何' + u + '買ったか。';

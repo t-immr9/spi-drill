@@ -63,18 +63,24 @@
 
   /* 6-2 追いつく。弟が先に出発し、k 分後に兄が同じ道を追いかける。
      基本は「兄が出発してから何分後に追いつくか」(3回に2回)、3回に1回は「追いつくのは家から何 m の地点か」 */
+  // 数の組の一覧: 弟 分速 60〜80 m、兄は 10 m 以上速く分速 90 m まで、兄が出発してから t = 5〜40 分、
+  // 弟が先に歩いた時間 k は 3〜20 分の整数。答え(時間 t・道のり b × t)を先にくじで決める。
+  // 組を先に選ぶと、24分・2,160 m が多くなっていた(2026-12-16。単元1〜9 の見直し)
+  var OI = [];
+  for (var oa = 60; oa <= 80; oa += 10) for (var ob = oa + 10; ob <= 90; ob += 10) for (var ot = 5; ot <= 40; ot++) {
+    var ok = ot * (ob - oa) / oa;
+    if (ok === Math.floor(ok) && ok >= 3 && ok <= 20) OI.push({ a: oa, b: ob, t: ot, k: ok });
+  }
+  var OI_T = {
+    time: SPI.answerTable(OI.filter(function (o) { return okTime(o.t); }), function (o) { return o.t; }, 'min'),
+    dist: SPI.answerTable(OI, function (o) { return o.b * o.t; }, 'qty')
+  };
   var oitsuku = {
-    id: 'oitsuku', name: '追いつく', time: 60, kind: 'min', label: label, natural: natural,
+    id: 'oitsuku', name: '追いつく', time: 60, kind: 'min', label: label, natural: natural, keepAnswer: true,
+    answers: { time: OI_T.time.values, dist: OI_T.dist.values },
     make: function (r) {
-      var a, b, t, k, ask = r.int(1, 3) === 3 ? 'dist' : 'time';
-      for (;;) {
-        a = 10 * r.int(6, 8);                   // 弟 分速 60〜80 m
-        b = a + 10 * r.int(1, (90 - a) / 10);   // 兄 10 m 以上速く、分速 90 m まで
-        t = r.int(5, 40);
-        k = t * (b - a) / a;                    // 弟が先に歩いた時間(分)
-        if (ask === 'time' && !okTime(t)) continue;
-        if (k === Math.floor(k) && k >= 3 && k <= 20) break;
-      }
+      var ask = r.int(1, 3) === 3 ? 'dist' : 'time', o = SPI.pickByAnswer(r, OI_T[ask]);
+      var a = o.a, b = o.b, t = o.t, k = o.k;
       var gap = a * k;
       var text = '弟が家を出て、分速 ' + a + ' m で歩き始めた。その ' + k + ' 分後に、兄が分速 ' + b + ' m で同じ道を追いかけた。' +
         (ask === 'time' ? '兄が弟に追いつくのは、兄が出発してから何分後か。' : '兄が弟に追いつくのは、家から何 m の地点か。');
@@ -99,7 +105,7 @@
           W(gap, a + ' × ' + k, '弟が先に進んだ道のりを答えています。')
         ];
       }
-      return { p: { ask: ask, a: a, b: b, k: k }, ans: F(ans), kind: ask === 'dist' ? 'qty' : 'min', text: text, steps: steps, wrongs: wrongs };
+      return { form: ask, p: { ask: ask, a: a, b: b, k: k }, ans: F(ans), kind: ask === 'dist' ? 'qty' : 'min', text: text, steps: steps, wrongs: wrongs };
     },
     check: function (p) {
       // 兄が出発したときから1分ずつ動かす
