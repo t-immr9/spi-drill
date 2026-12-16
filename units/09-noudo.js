@@ -44,13 +44,10 @@
           ]
         });
       }
-      var c, T, salt;
-      for (;;) {
-        c = r.int(4, 25); T = 10 * r.int(10, 60);                 // できる食塩水 100〜600 g
-        salt = T * c / 100;
-        if (salt === Math.floor(salt) && salt >= 5) break;
-      }
-      var w = T - salt;
+      // 濃度(答え)を先にくじで決め、それに合う食塩水の重さ(100〜600 g)を探す(10%・20% に寄らないように。2026-12-16)
+      var c = r.int(4, 25), Ts = [];
+      for (var t = 100; t <= 600; t += 10) if ((t * c) % 100 === 0 && t * c / 100 >= 5) Ts.push(t);
+      var T = r.pick(Ts), salt = T * c / 100, w = T - salt;
       return mk({
         p: { ask: 'pct', w: w, s: salt }, ans: F(c),
         text: '水 ' + w + ' g に食塩 ' + salt + ' g を溶かした。この食塩水の濃度は何% か。',
@@ -72,23 +69,46 @@
 
   /* 9-2 混ぜた濃度(%。基本。3回に2回)/ 混ぜる量(g。3回に1回)
      a% の食塩水 A g と b% の食塩水 B g を混ぜて c% にする(a < c < b)。A(c − a) = B(b − c) */
-  function makeMix(r, wantG) {
-    for (;;) {
-      var a = r.int(2, 20), b = r.int(a + 2, 30), c = r.int(a + 1, b - 1);
-      if (!okConc(c)) continue;
-      var g = SPI.gcd(b - c, c - a), ua = (b - c) / g, ub = (c - a) / g;
-      var ms = [];
-      for (var m = 10; ua * m <= 600 && ub * m <= 600; m += 10) {
-        var A = ua * m, B = ub * m;
-        if (A < 50 || B < 50) continue;
-        if ((A * a) % 100 || (B * b) % 100) continue;            // 食塩の重さが整数 g
-        if (wantG && !okQty(B)) continue;
-        ms.push(m);
-      }
-      if (!ms.length) continue;
-      var mm = r.pick(ms);
-      return { a: a, b: b, c: c, A: ua * mm, B: ub * mm };
+  function mixMs(a, b, c, wantG) {                                // 重さの比に合う倍数 m の候補
+    var g = SPI.gcd(b - c, c - a), ua = (b - c) / g, ub = (c - a) / g, ms = [];
+    for (var m = 10; ua * m <= 600 && ub * m <= 600; m += 10) {
+      var A = ua * m, B = ub * m;
+      if (A < 50 || B < 50) continue;
+      if ((A * a) % 100 || (B * b) % 100) continue;              // 食塩の重さが整数 g
+      if (wantG && !okQty(B)) continue;
+      ms.push(m);
     }
+    return { ua: ua, ub: ub, ms: ms };
+  }
+  var MIX = null;                                                // 濃度(答え)ごとの (a, b) の組。はじめて使うときに作る
+  function mixTable() {
+    if (MIX) return MIX;
+    MIX = {};
+    for (var a = 2; a <= 20; a++) for (var b = a + 2; b <= 30; b++) for (var c = a + 1; c < b; c++) {
+      if (!okConc(c) || !mixMs(a, b, c, false).ms.length) continue;
+      (MIX[c] = MIX[c] || []).push([a, b]);
+    }
+    return MIX;
+  }
+  var MIXG = null;                                               // 混ぜる量(答え)ごとの数の組
+  function mixGTable() {
+    if (MIXG) return MIXG;
+    MIXG = {};
+    for (var a = 2; a <= 20; a++) for (var b = a + 2; b <= 30; b++) for (var c = a + 1; c < b; c++) {
+      if (!okConc(c)) continue;
+      var o = mixMs(a, b, c, true);
+      o.ms.forEach(function (m) { var B = o.ub * m; (MIXG[B] = MIXG[B] || []).push({ a: a, b: b, c: c, A: o.ua * m, B: B }); });
+    }
+    return MIXG;
+  }
+  function makeMix(r, wantG) {
+    if (!wantG) {                                                // 濃度(答え)を先にくじで決め、次に (a, b)、次に重さ
+      var t = mixTable(), cs = Object.keys(t).map(Number), c = r.pick(cs), ab = r.pick(t[c]);
+      var o = mixMs(ab[0], ab[1], c, false), mm = r.pick(o.ms);
+      return { a: ab[0], b: ab[1], c: c, A: o.ua * mm, B: o.ub * mm };
+    }
+    var tg = mixGTable(), bs = Object.keys(tg).map(Number);      // 混ぜる量(答え)を先にくじで決める(150 g に寄らないように)
+    return r.pick(tg[r.pick(bs)]);
   }
   var mazeru = {
     id: 'mazeru', name: '混ぜた濃度', time: 60, kind: 'conc', label: label, natural: natural,
@@ -136,7 +156,31 @@
 
   /* 9-3 水を加える・蒸発させる(%。基本。3回に2回。加える・蒸発は半分ずつ)/ 加える水の量(g。3回に1回)
      p% の食塩水 W g(食塩 S g)。水を x g 加える(または y g 蒸発させる)と q% */
+  var WATER = null;                                              // 加える・蒸発ごと、濃度(答え)ごとの数の組
+  function waterTable() {
+    if (WATER) return WATER;
+    WATER = { add: {}, evap: {} };
+    for (var p = 2; p <= 20; p++) for (var q = 4; q <= 25; q++) {
+      if (q === p) continue;
+      var evap = q > p;
+      for (var S = 4; S <= 80; S++) {
+        var Wt = 100 * S / p, N = 100 * S / q;
+        if (Wt !== Math.floor(Wt) || N !== Math.floor(N)) continue;
+        if (Wt < 100 || Wt > 1000 || Wt % 10 || N % 10) continue;
+        var x = Math.abs(N - Wt);
+        if (x < 20 || x > 900) continue;
+        if (evap ? 2 * x > Wt : x > 2 * Wt) continue;
+        var t = WATER[evap ? 'evap' : 'add'];
+        (t[q] = t[q] || []).push({ p: p, q: q, S: S, W: Wt, N: N, x: x });
+      }
+    }
+    return WATER;
+  }
   function makeWater(r, evap, wantG) {
+    if (!wantG) {                                                // 濃度(答え)を先にくじで決め、それに合う数の組を選ぶ
+      var t = waterTable()[evap ? 'evap' : 'add'], qs = Object.keys(t).map(Number);
+      return r.pick(t[r.pick(qs)]);
+    }
     for (;;) {
       var p = r.int(2, 20), q = evap ? r.int(p + 1, 25) : r.int(2, p - 1);
       if (!wantG && !okConc(q)) continue;

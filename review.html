@@ -42,6 +42,8 @@
 <script src="units/07-tsuuka.js"></script>
 <script src="units/08-ryuusui.js"></script>
 <script src="units/09-noudo.js"></script>
+<script src="units/10-junretsu.js"></script>
+<script src="units/11-kumiawase.js"></script>
 <script>
 (function () {
   var qs = new URLSearchParams(location.search);
@@ -58,11 +60,14 @@
         var q = SPI.build(t, SPI.rng(s));
         h += '<div class="rv"><div class="hd">' + u.no + '-' + (t.index + 1) + ' ' + t.name + ' ・ 種 ' + s +
           ' ・ 目安 ' + q.time + '秒 ・ 正解 ' + SPI.LETTERS[q.answerIndex] + (q.spread ? ' ・ 刻み ' + q.spread.s + ' ・ 間隔 ' + q.spread.D + ' ・ 範囲 ±' + Math.floor(q.spread.R)
-            : ' ・ 分母の候補 ' + q.denPool.join('・')) + ' ・ 作り直し ' + q.tries + '回</div>' +
+            : q.denPool ? ' ・ 分母の候補 ' + q.denPool.join('・') : ' ・ 何通り(計算で作れる値から)') + ' ・ 作り直し ' + q.tries + '回</div>' +
           '<p>' + q.text + '</p><div class="box sol">' + q.steps.map(function (x) { return '<div class="step">' + x + '</div>'; }).join('') + '</div><table>';
         q.choices.forEach(function (c, i) {
           h += '<tr class="' + (c.ok ? 'ok' : '') + '"><td class="l">' + SPI.LETTERS[i] + '</td><td class="v">' + c.label + '</td><td>' +
-            (c.ok ? '正解' : c.from === 'wrong' ? 'よくある間違い: ' + c.calc + '<br>' + c.point : '<span style="color:var(--sub)">近い数</span>') + '</td></tr>';
+            (c.ok ? '正解' : c.from === 'wrong' ? 'よくある間違い: ' + c.calc + '<br>' + c.point
+              : c.from === 'cand' ? '問題の数から作った値: ' + c.calc
+              : c.from === 'mult' ? '<span style="color:var(--sub)">倍数: ' + c.calc + '</span>'
+              : '<span style="color:var(--sub)">近い数</span>') + '</td></tr>';
         });
         h += '</table></div>';
       }
