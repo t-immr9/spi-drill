@@ -7,7 +7,9 @@
 
   function fr(v) { return fm.frac(v); }
   function W(v, expr, point) { return { v: v, calc: expr + ' = ' + fr(v), point: point }; }
-  function natural(v) { return v.n > 0 && v.n < v.d && v.d <= SPI.MAX_DEN; }
+  // 選択肢の分母は 120 まで(1/210・41/240 のような分母は本番で見かけず目立つため。2026-12-16)
+  var MAX_DEN_BUNKATSU = 120;
+  function natural(v) { return v.n > 0 && v.n < v.d && v.d <= MAX_DEN_BUNKATSU; }
   function label(v) { return fr(v); }
 
   // 頭金(総額に対する割合)。どれも 1/2 以下
@@ -77,8 +79,8 @@
           W(rest.div(F(nn)), fr(rest) + ' ÷ ' + nn, '手数料を入れていません。'),
           W(rest.add(f).div(F(nn)), '(' + fr(rest) + ' + ' + fr(f) + ') ÷ ' + nn, '手数料を「総額の ' + fr(f) + '」にしています(残りの額の ' + fr(f) + ' です)。'),
           W(withFee, fr(rest) + ' × (1 + ' + fr(f) + ')', nn + ' 回に分けていません。'),
-          W(ONE.add(f).div(F(nn)), '1 × (1 + ' + fr(f) + ') ÷ ' + nn, '頭金を引かずに、総額に手数料をかけています。'),
-          W(rest.mul(f).div(F(nn)), fr(rest) + ' × ' + fr(f) + ' ÷ ' + nn, '手数料の分だけを答えています。')
+          W(ONE.add(f).div(F(nn)), '1 × (1 + ' + fr(f) + ') ÷ ' + nn, '頭金を引かずに、総額に手数料をかけています。')
+          // 「手数料の分だけを答えた」(残り × 手数料 ÷ 回数)は使わない(1/210 のような分母が目立つため。2026-12-16 先生の指示)
         ]
       };
     },
