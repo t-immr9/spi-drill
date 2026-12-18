@@ -171,5 +171,50 @@ button { font: inherit; color: inherit; }
 /* ア・イ・ウが文のとき(単元5 形5)。折り返した行を記号の右にそろえる */
 .gq .gp.gs > span { font-size: 16px; padding-left: 1.6em; text-indent: -1.6em; }
 .gq .gp.gs > span b { text-indent: 0; }
+/* 語句の並べかえの空らん [1]〜[5](単元6 形1)。聞いている空らんはオレンジ */
+.gq .gsent { line-height: 2; }
+.gq .gbl { display: inline-block; min-width: 2.4em; margin: 0 2px; padding: 0 4px; border: 1.5px solid var(--sub); border-radius: 4px;
+  font-size: 14px; line-height: 1.5; text-align: center; color: var(--sub); vertical-align: middle; }
+.gq .gbl::before { content: '['; } .gq .gbl::after { content: ']'; }
+.gq .gbl.ask { border: 2px solid var(--accent); color: var(--accent); font-weight: 800; }
 /* 下線部(単元4 文法 から)。暗いモードでも見えるように、オレンジの太めの線 */
 u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--accent); }
+
+/* ---- 長文の読み取り(単元7。2026-12-19) ----
+   スマホ: 問いの画面の「文章を見る」で、文章を全画面に重ねて出す(はじめは文章から)。
+   幅の広い画面(760px 以上。パソコン・タブレット): 左に文章、右に問い(本番のテストセンターの画面に近い形) */
+.cw .psg { display: none; }
+.cw.open .psg { display: block; position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--bg); padding: 0 16px 24px; }
+.psg-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.psg-h b { font-size: 16px; }
+.psg-h .ptime { flex: 1; font-size: 13px; color: var(--sub); }
+.psg-x { background: var(--accent); color: #fff; border: 0; border-radius: 8px; min-height: 40px; padding: 0 14px; font-weight: 700; cursor: pointer; }
+.cw:not(.first) .psg-go { display: none; }
+.psg-b { font-size: 16px; line-height: 1.95; padding-top: 6px; }
+.psg-b p { margin: 0 0 10px; text-indent: 1em; }
+.psg-b .cb { font-weight: 700; padding: 0 2px; border-radius: 4px; }
+.psg-b u.cu small { font-size: 12px; margin-right: 1px; }
+.psg-b .now { background: var(--accent-soft); color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+.psg-b mark.bs { background: none; color: inherit; }
+.cw.answered .psg-b mark.bs { background: #FFF1A8; color: #14284A; border-radius: 3px; }
+.psg-open { display: block; width: 100%; min-height: 44px; margin: 0 0 10px; background: var(--card); color: var(--ink); border: 2px solid var(--accent);
+  border-radius: 10px; font-weight: 700; cursor: pointer; position: sticky; top: 64px; z-index: 4; }
+.box.basis { background: #FFF8D6; color: #14284A; }
+.box.basis p { margin: 0 0 6px; font-size: 15px; }
+.box.basis .psg-open { position: static; margin-top: 6px; }
+@media (prefers-color-scheme: dark) {
+  .cw.answered .psg-b mark.bs { background: #6B5A12; color: #FFF6CC; }
+  .box.basis { background: #3A3312; color: #FFF6CC; }
+}
+.gq .gsum, .gq .gins { border-left: 4px solid var(--accent); padding: 4px 0 4px 10px; font-size: 16px; }
+.gq .gsum .cb { font-weight: 700; }
+.cpair { display: inline-block; margin-right: 14px; }
+.cpair i { font-style: normal; color: var(--accent); font-weight: 700; margin-right: 4px; }
+@media (min-width: 760px) {
+  #app.long { max-width: 1180px; }
+  .cw { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .cw .psg, .cw.open .psg { display: block; position: sticky; top: 64px; inset: auto; z-index: 1; max-height: calc(100vh - 80px); overflow-y: auto;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 18px 16px; box-shadow: var(--shadow); }
+  .cw .psg-h { background: var(--card); }
+  .cw .psg-x, .cw .psg-go, .cw .psg-open { display: none; }
+}

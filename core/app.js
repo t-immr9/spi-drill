@@ -29,6 +29,7 @@
   function renderHome() {
     stopTimer();
     S = null;
+    app.classList.remove('long');
     var m = mode();
     var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a>' +
       '<h1>SPI <b>' + (m === 'gengo' ? '言語' : '非言語') + '</b>ドリル</h1>' +
@@ -95,12 +96,70 @@
     if (!plan.length) return;
     if (!again) history.pushState({ spi: 'q' }, '');
     S = { gengo: true, unit: u, rng: rng, plan: plan, i: 0, results: [], used: plan.map(function (it) { return it.id; }) };
+    if (plan[0].passage) {
+      // 長文(単元7): 1つの文章と5問。目安 6分のバーは5問を通して減る。スマホでは、はじめに文章を全画面で出す
+      S.passage = plan[0].passage;
+      S.t0 = Date.now();
+      SPI.gengoStore.seen(LS, u.id, S.passage.id, GG.recentMax(u, ALL));
+      showPassageQ(true);
+      return;
+    }
     showQuestion(false);
+  }
+
+  /* ---- 長文(単元7)の問い。幅の広い画面は左に文章・右に問い、スマホは「文章を見る」で文章を全画面に出す(2026-12-19 先生の承認) ---- */
+  function mmss(sec) { return Math.floor(sec / 60) + '分' + pad(Math.floor(sec % 60)) + '秒'; }
+  function showPassageQ(first) {
+    stopTimer();
+    var item = S.plan[S.i];
+    var q = GG.build(item, S.rng);
+    S.cur = { q: q, okawari: false, t0: Date.now(), done: false, letters: GG.LETTERS };
+    app.classList.add('long');
+    var h = '<header class="top"><button class="back" data-act="quit">← やめる</button>' +
+      '<div class="ttl">言語 ' + S.unit.no + ' ' + S.unit.name + '</div><div class="cnt">' + (S.i + 1) + ' / ' + S.plan.length + '</div></header>' +
+      '<div class="wrap cw' + (first ? ' open first' : '') + '" id="cw">' +
+      '<section class="psg" id="psg"><div class="psg-h"><b>文章</b><span class="ptime" id="ptel"></span>' +
+      '<button class="psg-x" data-act="psg-close" id="psgx">' + (first ? '問いへ進む' : '問いにもどる') + '</button></div>' +
+      '<div class="psg-b" id="psgb">' + GG.passageHtml(S.passage, { now: q.target, basis: q.basis }) + '</div>' +
+      '<button class="btn psg-go" data-act="psg-close">問いへ進む(5問)</button></section>' +
+      '<div class="qa"><div class="meta"><span class="tag">' + q.name + '</span>' +
+      (ALL ? '<span class="qid">' + q.id + (q.item.checked ? '' : ' 未確認') + '</span>' : '') + '</div>' +
+      '<div class="timer" id="timer"><div class="bar"><i id="tbar"></i></div>' +
+      '<div class="tl"><span id="tel">0秒</span><span class="msg" id="tmsg">目安 6分(文章と5問)</span></div></div>' +
+      '<button class="psg-open" data-act="psg-open">文章を見る' + (q.target.length ? '(聞いている所に色)' : '') + '</button>' +
+      '<p class="qtext gq">' + q.text + '</p><ol class="choices">';
+    q.choices.forEach(function (c, i) {
+      h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + GG.LETTERS[i] + '</b><span>' + c.label + '</span></button></li>';
+    });
+    h += '</ol><div id="fb"></div></div></div>';
+    app.innerHTML = h;
+    window.scrollTo(0, 0);
+    if (!first) scrollPassage();
+    tick();
+    timerId = setInterval(tick, 250);
+  }
+  // 文章の中の、聞いている所(答えたあとは根拠の文)が見えるように動かす
+  function scrollPassage() {
+    var box = document.getElementById('psg');
+    if (!box) return;
+    var answered = document.getElementById('cw').classList.contains('answered');
+    var el = box.querySelector(answered ? 'mark.bs' : '.now');
+    if (!el) { box.scrollTop = 0; return; }
+    var r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    box.scrollTop += r.top - b.top - box.clientHeight / 3;
+  }
+  function openPassage(open) {
+    var cw = document.getElementById('cw');
+    if (!cw) return;
+    cw.classList.toggle('open', open);
+    if (!open) { cw.classList.remove('first'); document.getElementById('psgx').textContent = '問いにもどる'; window.scrollTo(0, 0); }
+    else setTimeout(scrollPassage, 0);
   }
 
   function showQuestion(isOkawari, item) {
     stopTimer();
     var q, letters;
+    if (S.passage) { showPassageQ(false); return; }
     if (S.gengo) {
       item = item || S.plan[S.i];
       q = GG.build(item, S.rng);
@@ -132,9 +191,23 @@
   // 目安時間のバー(時間切れで止めはしない)
   function tick() {
     if (!S || !S.cur || S.cur.done) return;
-    var el = (Date.now() - S.cur.t0) / 1000, lim = S.cur.q.time;
+    // 長文は、文章を読み始めてからの時間(5問を通して1本のバー)
+    var el = (Date.now() - (S.passage ? S.t0 : S.cur.t0)) / 1000, lim = S.cur.q.time;
     var box = document.getElementById('timer');
     if (!box) return;
+    var pt = document.getElementById('ptel');
+    if (pt) pt.textContent = mmss(el) + ' / 目安 6分';
+    if (S.passage) {
+      var ratio2 = Math.max(0, 1 - el / lim);
+      document.getElementById('tbar').style.width = (ratio2 * 100) + '%';
+      document.getElementById('tel').textContent = mmss(el);
+      box.classList.toggle('low', ratio2 < 0.3);
+      if (el > lim && !box.classList.contains('over')) {
+        box.classList.add('over');
+        document.getElementById('tmsg').textContent = '目安の6分をこえました(このまま解いてかまいません)';
+      }
+      return;
+    }
     var ratio = Math.max(0, 1 - el / lim);
     document.getElementById('tbar').style.width = (ratio * 100) + '%';
     document.getElementById('tel').textContent = Math.floor(el) + '秒';
@@ -154,6 +227,11 @@
     var q = cur.q, c = q.choices[i], ok = c.ok;
     var sec = Math.max(1, Math.round((Date.now() - cur.t0) / 1000));
     var inTime = sec <= q.time;
+    if (S.passage) {
+      var total = (Date.now() - S.t0) / 1000;
+      inTime = total <= q.time;
+      return pickPassage(i, q, sec, total, inTime);
+    }
 
     var btns = app.querySelectorAll('.ch');
     for (var k = 0; k < btns.length; k++) {
@@ -199,6 +277,35 @@
     setTimeout(function () { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
   }
 
+  // 長文の答え: おかわりはなし。正解の理由と、文章の中の根拠の文(色を付ける)を出す
+  function pickPassage(i, q, sec, total, inTime) {
+    var ok = q.choices[i].ok;
+    var btns = app.querySelectorAll('.ch');
+    for (var k = 0; k < btns.length; k++) {
+      btns[k].disabled = true;
+      if (k === q.answerIndex) btns[k].classList.add('right');
+      else if (k === i) btns[k].classList.add('wrong');
+      else btns[k].classList.add('dim');
+    }
+    SPI.gengoStore.answer(LS, S.unit.id, ok, today());
+    S.results.push({ name: q.name, ok: ok, sec: sec, inTime: inTime, okawari: null });
+    var cw = document.getElementById('cw');
+    cw.classList.add('answered');
+    var last = S.i === S.plan.length - 1;
+    var basis = '<div class="box basis"><h3>文章の中の根拠(文章に色を付けました)</h3>' +
+      q.basis.map(function (b) { return '<p>' + GG.passageHtml({ paras: [b] }) .replace(/^<p>|<\/p>$/g, '') + '</p>'; }).join('') +
+      '<button class="psg-open" data-act="psg-open">文章で根拠を見る</button></div>';
+    var h = '<div class="fb ' + (ok ? 'ok' : 'ng') + '"><h2>' + (ok ? '⭕ 正解!' : '✕ 不正解') + '</h2>' +
+      (ok ? '' : '<p class="ans">正解は <b>' + GG.LETTERS[q.answerIndex] + '</b> ' + q.choices[q.answerIndex].label + '</p>') +
+      '<p class="time">この問い ' + sec + '秒 ・ 読み始めてから ' + mmss(total) + '(目安 6分)' + (inTime ? '' : ' ・ 目安をこえました') + '</p>' +
+      '<div class="box sol"><h3>正解の理由</h3><div class="why">' + q.why + '</div></div>' + basis +
+      '<button class="btn" data-act="next">' + (last ? '結果を見る' : '次の問題へ') + '</button></div>';
+    var fb = document.getElementById('fb');
+    fb.innerHTML = h;
+    scrollPassage();
+    setTimeout(function () { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+
   function okawari() {
     if (!S.gengo) { showQuestion(true); return; }
     var it = S.nextOkawari;
@@ -216,6 +323,7 @@
   /* ---- 結果 ---- */
   function renderResult() {
     stopTimer();
+    app.classList.remove('long');
     (S.gengo ? SPI.gengoStore : SPI.store).finish(LS, S.unit.id, today());
     var r = S.results;
     var okN = r.filter(function (x) { return x.ok; }).length;
@@ -250,6 +358,8 @@
     else if (act === 'pick') pick(Number(b.getAttribute('data-i')));
     else if (act === 'next') next();
     else if (act === 'okawari') okawari();
+    else if (act === 'psg-open') openPassage(true);
+    else if (act === 'psg-close') openPassage(false);
     else if (act === 'again') { if (S.gengo) startGengo(S.unit.id, true); else startUnit(S.unit.id, true); }
     else if (act === 'home') history.back();
     else if (act === 'quit') {

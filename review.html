@@ -41,7 +41,71 @@
   .gv .ans { font-size: 14px; margin: 4px 0 0; }
   .gv .chk { font-size: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
   .gv .chk .memo { display: inline-block; width: 60%; border-bottom: 1px solid var(--sub); height: 1.2em; vertical-align: bottom; }
-  .ponly { display: none; }
+  /* 単元6 文章整序: つながりの表(2026-12-19)。× のマスと理由を目立たせる */
+  .gv table.olist td { border-top: 0; padding: 1px 6px; }
+  .gv .oline { margin: 4px 0; font-size: 15px; }
+  .gv .oline span { margin-right: 1em; white-space: nowrap; }
+  .gv .obox { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .gv .obox .xr { flex: 1 1 280px; }
+  .gv .ref { font-size: 12px; color: var(--sub); }
+  .gv table.otab { width: auto; margin: 6px 0 4px; font-size: 14px; }
+  .gv .otab th, .gv .otab td { border: 1px solid var(--line); padding: 2px 8px; text-align: center; min-width: 2.2em; }
+  .gv .otab th { background: var(--bg); font-weight: 700; }
+  .gv .otab th.fl { font-size: 12px; }
+  .gv .otab td.o-o { color: var(--sub); }
+  .gv .otab td.o-o.path { background: var(--ok-soft); color: var(--ink); font-weight: 700; }
+  .gv .otab td.o-x { background: #ffe1dc; color: #c0392b; font-weight: 900; font-size: 16px; border: 2px solid #c0392b; }
+  .gv .otab td.o-self { color: var(--line); }
+  .gv .xr { border: 2px solid #c0392b; border-radius: 6px; background: #fff6f4; color: #000; padding: 4px 8px; margin: 4px 0; }
+  .gv .xr .xh { margin: 0 0 2px; font-weight: 800; color: #c0392b; font-size: 14px; }
+  .gv .xr ul { margin: 0; padding-left: 1.2em; font-size: 14px; }
+  .gv .xr li { font-weight: 700; margin: 1px 0; }
+  .gv .xr .cells { display: inline-block; font-weight: 800; color: #c0392b; margin-right: 6px; }
+  .gv .or { font-size: 12px; color: var(--sub); margin: 4px 0 0; }
+  /* 単元7 長文の読み取り(2026-12-19) */
+  .gv .pgv { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; margin: 6px 0; }
+  .gv .psg-b p { margin: 0 0 6px; text-indent: 1em; line-height: 1.9; }
+  .gv .psg-b .cb { font-weight: 700; }
+  .gv .psg-b u.cu small { font-size: 11px; }
+  .gv .pq { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); }
+  .gv .pqh { margin: 0 0 4px; font-size: 14px; }
+  .gv .pqs { margin: 0 0 4px; font-size: 14px; border-left: 4px solid var(--accent); padding-left: 8px; }
+  .gv .cpair { display: inline-block; margin-right: 10px; }
+  .gv .cpair i { font-style: normal; font-weight: 700; margin-right: 3px; color: var(--accent); }
+  .gv table.jtab { margin-top: 4px; }
+  .gv .jtab th { text-align: left; font-size: 12px; color: var(--sub); }
+  .gv .jtab td.o-x { color: #c0392b; font-weight: 900; }
+  .gv .jtab tr.jx td { background: #fff3f0; font-weight: 700; }
+  .gv .jtab tr.jx td:first-child { border-left: 4px solid #c0392b; }  .ponly { display: none; }
+  /* 表紙と一覧(?gengo=hyoushi / ?gengo=all。2026-12-19) */
+  .cover, .ichiran { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 10px 0; color: var(--ink); }
+  .cover .cv-to { margin: 0; font-weight: 700; }
+  .cover .cv-t1 { font-size: 24px; margin: 10px 0 2px; text-align: center; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); padding: 12px 0; color: var(--ink); }
+  .cover .cv-date { text-align: right; font-size: 13px; color: var(--sub); margin: 2px 0 6px; }
+  .cover h3 { font-size: 16px; margin: 16px 0 4px; padding-left: 8px; border-left: 4px solid var(--accent); }
+  .cover ul, .cover ol { margin: 0; padding-left: 1.5em; }
+  .cover li { margin: 2px 0; }
+  .cover .cv-pts li { margin: 5px 0; }
+  .cover .cv-ex { display: inline-block; border: 1px dashed var(--sub); padding: 4px 12px; font-size: 14px; margin: 6px 0 0 1.5em; }
+  .cover .cv-ex span { display: inline-block; width: 12em; border-bottom: 1px solid var(--ink); }
+  .cover .cv-ret { width: 100%; border-collapse: collapse; margin: 18px 0 10px; }
+  .cover .cv-ret th { width: 9em; text-align: left; border: 1px solid var(--ink); padding: 6px 10px; background: var(--bg); }
+  .cover .cv-ret td { border: 1px solid var(--ink); height: 56px; }
+  .cover .cv-how { font-size: 12px; color: var(--sub); line-height: 1.6; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 12px; }
+  .ichiran .cv-h2 { margin: 0 0 4px; }
+  .ichiran .cv-n { font-size: 13px; color: var(--sub); margin: 0 0 6px; }
+  .cv-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .cv-t th, .cv-t td { border: 1px solid var(--ink); padding: 4px 6px; vertical-align: top; }
+  .cv-t th { background: var(--bg); font-size: 13px; text-align: center; vertical-align: middle; }
+  .cv-t td.c-q, .cv-t td.c-p { text-align: center; white-space: nowrap; }
+  .cv-t td.c-u { white-space: nowrap; }
+  .cv-t td.c-r { font-size: 12px; width: 8.5em; }
+  .cv-t .nw { white-space: nowrap; }
+  .cv-t .c-w { width: 5.5em; } .cv-t .c-d { width: 4.5em; } .cv-t .c-s { width: 2.2em; }
+  .cv-t tbody td { height: 64px; }
+  .cv-t tfoot td { font-weight: 700; }
+  .cv-t small { font-size: 11px; color: var(--sub); }
+  .tool .cv-pg { color: var(--sub); }
   @media print {
     @page { size: A4 portrait; margin: 14mm 14mm 16mm; }
     :root { --bg: #fff; --ink: #000; --sub: #444; --card: #fff; --line: #999; --ok-soft: #eee; --accent: #000; }
@@ -66,6 +130,44 @@
     .gv .ans { font-size: 9pt; margin: 1mm 0 0; }
     .gv .chk { font-size: 9.5pt; margin-top: 1.5mm; padding-top: 1.5mm; }
     .gv .chk .memo { height: 1.4em; }
+    /* 単元6: × のマスは濃い網かけと太い枠、理由は太字と太い枠(白黒で印刷しても目立つように) */
+    .gv table.otab { font-size: 9pt; margin: 1mm 0; }
+    .gv .otab th, .gv .otab td { padding: 0.3mm 2mm; }
+    .gv .otab td.o-o.path { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .gv .otab td.o-x { background: #bbb; color: #000; font-size: 11pt; border: 2.5px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .gv .xr { border: 2px solid #000; border-radius: 0; background: #fff; padding: 1mm 2mm; margin: 1mm 0; }
+    .gv .xr .xh, .gv .xr .cells { color: #000; font-size: 9.5pt; }
+    .gv .xr ul { font-size: 9.5pt; }
+    .gv .ref, .gv .or { font-size: 8pt; }
+    .gv.pg, .gv .pgv { break-inside: auto; page-break-inside: auto; }
+    .gv.pg + .gv.pg { break-before: page; page-break-before: always; }   /* 文章ごとに新しいページから */
+    .gv .psg-b p { font-size: 10pt; line-height: 1.6; }
+    .gv .pq { break-inside: avoid; page-break-inside: avoid; }
+    .gv .jtab tr.jx td { background: #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .gv .jtab tr.jx td:first-child { border-left: 3px solid #000; }
+    .gv .jtab td.o-x, .gv .cpair i { color: #000; }
+    /* 表紙と一覧: 表紙は1ページ、一覧は新しいページから。まとめて印刷するときは、単元ごとに新しいページから */
+    .cover, .ichiran { border: 0; border-radius: 0; padding: 0; margin: 0; background: #fff; }
+    .cover + .ichiran, .ichiran + .gunit, .gunit + .gunit { break-before: page; page-break-before: always; }
+    .cover { font-size: 11pt; line-height: 1.6; }
+    .cover .cv-to { font-size: 11pt; }
+    .cover .cv-t1 { font-size: 19pt; margin: 8mm 0 1mm; padding: 5mm 0; border-color: #000; }
+    .cover .cv-date { font-size: 9pt; margin: 1mm 0 2mm; }
+    .cover h3 { font-size: 12.5pt; margin: 6mm 0 1.5mm; border-left-color: #000; }
+    .cover .cv-ex { font-size: 10pt; margin-top: 1.5mm; }
+    .cover .cv-ret { margin: 7mm 0 4mm; font-size: 11pt; }
+    .cover .cv-ret th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cover .cv-ret td { height: 15mm; }
+    .cover .cv-how { font-size: 8pt; line-height: 1.5; color: #000; padding-top: 1.5mm; margin-top: 3mm; }
+    .ichiran .cv-h2 { font-size: 14pt; margin: 0 0 1.5mm; }
+    .ichiran .cv-n { font-size: 9pt; color: #000; margin: 0 0 2mm; }
+    .cv-t { font-size: 9.5pt; }
+    .cv-t th, .cv-t td { padding: 1mm 1.5mm; border-color: #000; }
+    .cv-t th { font-size: 9pt; background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .cv-t td.c-r { font-size: 8.5pt; }
+    .cv-t tbody td { height: 27mm; }
+    .cv-t tr { break-inside: avoid; page-break-inside: avoid; }
+    .cv-t small { font-size: 8pt; color: #333; }
   }
 </style>
 </head>
@@ -100,6 +202,8 @@
 <script src="gengo/03-goku.js"></script>
 <script src="gengo/04-bunpou.js"></script>
 <script src="gengo/05-keigo.js"></script>
+<script src="gengo/06-seijo.js"></script>
+<script src="gengo/07-choubun.js"></script>
 <script>
 /* 言語の確認(review.html?gengo=douigo)。問題・正解・正解の理由・ほかの選択肢がちがう理由を、1問ずつ並べる。
    選択肢は束に書いた順(正解を先頭)に出す。生徒の画面では毎回まぜる。
@@ -110,21 +214,19 @@
   // どのページにも、言語の確認へのリンクを出す
   var links = '<p class="glinks noprint">言語の確認: ' + GG.units.filter(function (u) { return u.items.length; }).map(function (u) {
     return '<a href="?gengo=' + u.id + '">' + u.no + ' ' + u.name + '</a>';
-  }).join('') + (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
+  }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a>' +
+    (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
   document.querySelector('#app .wrap').insertAdjacentHTML('afterbegin', links);
 
   var gid = qs.get('gengo');
   if (!gid) return;
-  var u = GG.unitById[gid];
   window.GENGO_REVIEW = true;   // 非言語の表示はしない
   document.querySelector('#app form').style.display = 'none';
-  document.title = 'SPI 言語 ' + (u ? u.name : '') + '(確認用)';
   var out = document.getElementById('out');
-  if (!u || !u.items.length) { out.innerHTML = '<p>この単元の問題はまだありません。</p>'; return; }
   var only = qs.get('mikakunin') === '1';
-  var items = u.items.filter(function (it) { return !only || it.checked !== true; });
-  var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
   var day = new Date();
+  var today = day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate();
+  var u;   // 今つくっている単元(下の関数が使う。unitHtml が決める)
   // 例の関係の書き方(単元1 は 同じ意味/反対の意味、単元2 からは 関係の種類と向き)と、選択肢ごとの関係の印
   function relText(rel, it) {
     if (u.keigo) {   // 単元5: 形4 はまちがいの種類、形5 は正しいものを選ぶ、形1〜3 は例の敬語の種類
@@ -137,8 +239,88 @@
     return rel === '同意' ? '同じ意味' : rel === '反意' ? '反対の意味' : (rel || '');
   }
   function mark(label) { return label ? '<b>【' + e(label) + '】</b>' : ''; }
+  /* 単元6(文章整序): 正しい順・できあがった文・つながりの表。× のマスと理由を目立たせる(国語の先生には × の判断を中心に見てもらう) */
+  var NUM = ['①', '②', '③', '④', '⑤'];
+  /* 単元7(長文の読み取り): 文章・問い5つ・正解とほかの選択肢のメモ・根拠の文。組み合わせの問いは、空所ごとの語の ○/× の表(× を目立たせる) */
+  function passageView(p) {
+    var v = '<div class="pgv"><div class="psg-b">' + GG.passageHtml(p, {}) + '</div><p class="or">字数 ' + p.paras.map(GG.plainPara).join('').length + '字</p></div>';
+    p.qs.forEach(function (q, i) {
+      v += '<div class="pq"><p class="pqh"><b>問' + (i + 1) + '</b> 【' + GG.TYPE_NAMES[q.type] + '】' + e(q.ask) + '</p>';
+      if (q.summary) v += '<p class="pqs">' + e(q.summary).replace(/\{([^{}]+)\}/g, '（$1）') + '</p>';
+      if (q.sentence) v += '<p class="pqs">入れる文: ' + e(q.sentence) + '</p>';
+      v += '<table>';
+      if (q.type === 'conj' || q.type === 'sum') {
+        v += '<tr class="ok"><td class="k">正解</td><td class="w">' + GG.pairHtml(q.blanks, q.ans) + '</td><td></td></tr>';
+        q.others.forEach(function (o) {
+          var bad = o.map(function (w, j) { var c = q.judge[q.blanks[j]][w]; return c.charAt(0) === 'x' ? q.blanks[j] + 'が×' : ''; }).filter(Boolean).join('・');
+          v += '<tr><td class="k">ほか</td><td class="w">' + GG.pairHtml(q.blanks, o) + '</td><td>' + bad + '</td></tr>';
+        });
+        v += '</table><table class="jtab"><tr><th>空所</th><th>語</th><th>○/×</th><th>理由</th></tr>';
+        q.blanks.forEach(function (k) {
+          Object.keys(q.judge[k]).forEach(function (w) {
+            var c = q.judge[k][w], x = c.charAt(0) === 'x', note = c.indexOf(':') > 0 ? c.slice(c.indexOf(':') + 1) : '';
+            v += '<tr class="' + (x ? 'jx' : '') + '"><td>' + k + '</td><td>' + e(w) + '</td><td class="' + (x ? 'o-x' : 'o-o') + '">' + (x ? '×' : '○') + '</td><td>' + e(note) + '</td></tr>';
+          });
+        });
+      } else if (q.list) {
+        q.list.forEach(function (c) {
+          var ok = c === q.ans;
+          v += '<tr class="' + (ok ? 'ok' : '') + '"><td class="k">' + (ok ? '正解' : 'ほか') + '</td><td class="w long">' + e(c) + '</td><td>' + (ok ? '' : e(q.memo[c])) + '</td></tr>';
+        });
+      } else {
+        v += '<tr class="ok"><td class="k">正解</td><td class="w long">' + e(q.ans) + '</td><td></td></tr>';
+        q.others.forEach(function (o) { v += '<tr><td class="k">ほか</td><td class="w long">' + e(o[0]) + '</td><td>' + e(o[1]) + '</td></tr>'; });
+      }
+      v += '</table><p class="ans">根拠の文: ' + q.basis.map(function (b) { return '「' + GG.passageHtml({ paras: [b] }).replace(/^<p>|<\/p>$/g, '') + '」'; }).join(' ') +
+        '<br>正解の理由(生徒に出す): ' + e(q.why) + '</p></div>';
+    });
+    return v;
+  }  function orderView(it, f) {
+    var P = it.parts, T = it.table, n = P.length, phrase = f.mode === 'phrase';
+    // 語句は1行に並べる(形1)。文は1文ずつ(形2・3)
+    var v = phrase ? '<p class="oline">' + P.map(function (p, i) { return '<span>' + NUM[i] + ' ' + e(p) + '</span>'; }).join('') + '</p>' : '<table class="olist">';
+    if (!phrase) {
+      P.forEach(function (p, i) { v += '<tr><td class="k">' + NUM[i] + '</td><td>' + e(p) + (it.refs && it.refs[i] ? ' <span class="ref">手がかり「' + e(it.refs[i][0]) + '」' + (it.refs[i][1] ? '→ 前の文の「' + e(it.refs[i][1]) + '」' : '') + '</span>' : '') + '</td></tr>'; });
+      v += '</table>';
+    }
+    v += '<p class="ans">' + (phrase ? 'できあがった文: <b>' + e(it.head) + P.map(e).join('') + e(it.tail) + '</b>' : '正しい順: <b>' + NUM.slice(0, n).join(' → ') + '</b>') +
+      '<br>正解の理由(生徒に出す): ' + e(it.why) + '</p>';
+    // 表: 行 = 前、列 = すぐ後ろ。先頭・最後の列も
+    var xs = [], os = [];
+    var td = function (c, lab, onPath) {
+      if (!c) return '<td class="o-self">―</td>';
+      if (!c[0]) { xs.push([lab, c[1]]); return '<td class="o-x">×</td>'; }
+      if (c[1]) os.push([lab, c[1]]);
+      return '<td class="o-o' + (onPath ? ' path' : '') + '">○</td>';
+    };
+    v += '<div class="obox"><table class="otab"><tr><th>前＼後ろ</th>' + NUM.slice(0, n).map(function (x) { return '<th>' + x + '</th>'; }).join('') + '<th class="fl">最後</th></tr>';
+    for (var i = 0; i < n; i++) {
+      v += '<tr><th>' + NUM[i] + '</th>';
+      for (var j = 0; j < n; j++) v += td(T.next[i][j], NUM[i] + '→' + NUM[j], j === i + 1);
+      v += td(T.last[i], NUM[i] + 'が最後', i === n - 1) + '</tr>';
+    }
+    v += '<tr><th class="fl">先頭</th>';
+    for (var k = 0; k < n; k++) v += td(T.first[k], NUM[k] + 'が先頭', k === 0);
+    v += '<td class="o-self"></td></tr></table>';
+    // × の理由(同じ理由はまとめる)
+    var groups = [], byR = {};
+    xs.forEach(function (x) { if (!(x[1] in byR)) { byR[x[1]] = []; groups.push(x[1]); } byR[x[1]].push(x[0]); });
+    v += '<div class="xr"><p class="xh">× の理由(' + xs.length + 'マス) ― とくにここを見てください</p><ul>' +
+      groups.map(function (r) { return '<li><span class="cells">' + byR[r].join(' ') + '</span>' + e(r) + '</li>'; }).join('') + '</ul></div></div>';
+    if (phrase && os.length) {
+      v += '<p class="or">○ のつながり(参考): ' + os.map(function (o) { return o[0] + ' ' + e(o[1]); }).join(' / ') + '</p>';
+    } else if (!phrase) {
+      v += '<p class="or">○ の決め方: 手がかりの受ける語が前の文にあれば ○。受ける語のない手がかり(だから・そこで など)の文は、どの文の後ろにも ○(迷うので○)。「最後」の列はすべて ○。</p>';
+    }
+    return v;
+  }
+  /* 1単元の確認用ページ。tools = 画面のボタン(印刷・未確認だけ)を出すか */
+  function unitHtml(unit, tools) {
+  u = unit;
+  var items = u.items.filter(function (it) { return !only || it.checked !== true; });
+  var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
   var h = '<h2>言語 ' + u.no + ' ' + u.name + (only ? '(未確認の問題だけ)' : '') + '</h2>' +
-    '<p class="note">全 ' + u.items.length + ' 問(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ')。' +
+    '<p class="note">全 ' + u.items.length + (u.passage ? ' 文章(' + u.items.length * 5 + '問)' : ' 問') + '(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ')。' +
     u.forms.map(function (f) { return '形' + f.form + ' ' + f.name + ' ' + u.items.filter(function (it) { return it.form === f.form; }).length + '問'; }).join(' / ') + '</p>' +
     '<p class="note noprint">選択肢は「正解 → ほか」の順に並べています(生徒の画面では毎回まぜます)。形3 のア・イ・ウの順も、生徒の画面では毎回まぜます。' +
     '印刷したページの「OK」の問題番号を、まとめて Claude に伝えてください(例: ' + u.id + ' 1-5, 8, 12)。' +
@@ -146,19 +328,24 @@
     (u.groups ? '下線部は〔 〕の所です(生徒の画面では下線)。【 】は、その文の下線部の印(語:用法・意味)です。例文と同じ印なのは正解だけです。' : '') +
     (u.keigo ? '【 】は、その組・文の敬語の種類(尊敬語・謙譲語・丁寧語)か、まちがいの種類の印です。形4・5 の文の( )は場面です。' +
       '「仕事の場で避ける言い方」(〜になります・よろしかったでしょうか)は、生徒には「仕事の場では避ける言い方。〜が適切」と出します。' : '') +
+    (u.passage ? '1つの文章に問いが5つ付きます(生徒の画面は、文章と5問で目安6分)。組み合わせの問い(問1、要約)は、空所ごとに選択肢に出てくる語の ○/× を下の表に書いています。すべての空所が ○ になるのは正解だけです。× の行は色を付けています。× の判断が正しいか、ほかの選択肢が正解とも言えないかを中心に見てください。' : '') +
     (u.items.some(function (it) { return it.type; }) && !u.groups ?'【近い語】は、正解と意味の近い選択肢です(説明のどこが当てはまらないかをメモに書いています)。「入れず」は、説明がそのまま当てはまるなどの理由で、選択肢に入れなかった語です。' : '') + '</p>' +
-    '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
-    (only ? '<a href="?gengo=' + u.id + '">全部の問題</a>' : '<a href="?gengo=' + u.id + '&mikakunin=1">未確認の問題だけ</a>') + '</div>' +
-    '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate() +
+    (tools ? '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
+    (only ? '<a href="?gengo=' + u.id + '">全部の問題</a>' : '<a href="?gengo=' + u.id + '&mikakunin=1">未確認の問題だけ</a>') + '</div>' : '') +
+    '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + today +
     '<br>各問の「□ OK」か「□ 直す」に印を付け、直すところは赤で書きこんでください。網かけの行が正解です。</p>';
   items.forEach(function (it) {
     var f = u.formByNo[it.form];
     var num = it.id.replace(/^.*-/, '');
-    h += '<div class="gv"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
-      '<span>' + relText(it.rel, it) + '</span><span>目安 ' + f.time + '秒</span>' +
+    h += '<div class="gv' + (u.passage ? ' pg' : '') + '"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
+      '<span>' + (u.passage ? e(it.topic || '') : relText(it.rel, it)) + '</span><span>目安 ' + (u.passage ? '6分(文章と5問)' : f.time + '秒') + '</span>' +
       '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span></div>' +
-      '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>';
-    if (f.kind === 'pick') {
+      (f.kind === 'order' || f.kind === 'passage' ? '' : '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>');
+    if (f.kind === 'passage') {
+      h += passageView(it);
+    } else if (f.kind === 'order') {
+      h += orderView(it, f);
+    } else if (f.kind === 'pick') {
       var wc = f.choose === 'mean' || f.underline || f.judge ? 'w long' : 'w';   // 選択肢が文のとき(単元3 形3・単元4・単元5 形3・4)は折り返す
       h += '<table><tr class="ok"><td class="k">正解</td><td class="' + wc + '">' + GG.mark(e(it.ans)) + '</td><td>' + (f.underline || u.keigo ? mark(it.rel) : '') + e(it.why) + '</td></tr>';
       it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="' + wc + '">' + GG.mark(e(o[0])) + '</td><td>' + mark(o[2]) + e(o[1]) + '</td></tr>'; });
@@ -178,7 +365,177 @@
     }
     h += '<div class="chk">□ OK　□ 直す　メモ <span class="memo"></span></div></div>';
   });
-  out.innerHTML = h;
+  return h;
+  }
+
+  if (gid !== 'hyoushi' && gid !== 'all') {   // 1単元の確認用ページ
+    var u0 = GG.unitById[gid];
+    document.title = 'SPI 言語 ' + (u0 ? u0.name : '') + '(確認用)';
+    if (!u0 || !u0.items.length) { out.innerHTML = '<p>この単元の問題はまだありません。</p>'; return; }
+    out.innerHTML = unitHtml(u0, true);
+    return;
+  }
+
+  /* ===== 表紙と一覧(2026-12-19)。?gengo=hyoushi は表紙と一覧だけ、?gengo=all は表紙・一覧・全単元をまとめて。
+     問題数・問題番号・ページ数はデータから数える。ページ数は、印刷用の見た目(下の @media print)を画面の外で組み立てて、
+     A4 縦(上下左右の余白をのぞいた 182mm × 267mm)に、ページの境目で分けない所(1問のかたまりなど)を守りながら詰めて数える。 ===== */
+  var all = gid === 'all';
+  document.title = 'SPI 言語 練習問題の確認のお願い' + (all ? '(表紙・一覧・全単元)' : '(表紙と一覧)');
+  var POINTS = {   // 単元ごとに、とくに見ていただきたい点 [見出し, くわしく]
+    douigo: ['意味が近すぎる選択肢がないか', '正解のほかに、同じ意味・反対の意味と言える語がないか'],
+    nigo: ['関係の向き・ほかの関係に読めないか', '例の二語と同じ関係の組が、正解のほかにないか'],
+    goku: ['近い語とのちがいのメモ', '【近い語】の選択肢が、意味の説明に当てはまらないと言い切れるか'],
+    bunpou: ['用法の分け方', '学校文法の分け方で、例文と同じ用法なのが正解だけか'],
+    keigo: ['判断の分かれる言い方が入っていないか', '正しい・まちがいが、だれが見ても同じに決まるか'],
+    seijo: ['× の理由', 'つながりの表で × (続かない)とした判断が正しいか'],
+    choubun: ['根拠の文と、ほかの選択肢がちがう理由', '正解の根拠が文章の中にあり、ほかの選択肢が正解とも言えないか']
+  };
+  // 問題番号を、続いている所はまとめて書く(例: douigo-001〜005, 008, 012〜060)
+  function idRanges(list) {
+    var pre = list[0].id.replace(/-\d+$/, ''), w = list[0].id.replace(/^.*-/, '').length;
+    var ns = list.map(function (it) { return Number(it.id.replace(/^.*-/, '')); }).sort(function (a, b) { return a - b; });
+    var pad = function (n) { n = String(n); while (n.length < w) n = '0' + n; return n; };
+    var rs = [], s = ns[0], p = ns[0];
+    for (var i = 1; i <= ns.length; i++) {
+      if (i < ns.length && ns[i] === p + 1) { p = ns[i]; continue; }
+      rs.push('<span class="nw">' + (s === p ? pad(s) : pad(s) + '〜' + pad(p)) + '</span>');
+      if (i < ns.length) { s = p = ns[i]; }
+    }
+    return pre + '-<wbr>' + rs.join(', ');
+  }
+  // 印刷用の CSS(@media print の中)を、画面の外の .pm の中だけに効くように写す
+  function printCssFor(scope) {
+    var css = [];
+    [].forEach.call(document.styleSheets, function (ss) {
+      var rules;
+      try { rules = ss.cssRules; } catch (er) { return; }   // 読めないシートは飛ばす(印刷用の規則は、このページの <style> にある)
+      [].forEach.call(rules, function (r) {
+        if (!r.media || !/print/.test(r.media.mediaText)) return;
+        [].forEach.call(r.cssRules, function (x) {
+          if (!x.selectorText) return;   // @page
+          css.push(x.selectorText.split(',').map(function (s) {
+            s = s.trim();
+            return s === ':root' || s === 'body' || s === '#app' ? scope : scope + ' ' + s;
+          }).join(', ') + ' { ' + x.style.cssText + ' }');
+        });
+      });
+    });
+    return css.join('\n');
+  }
+  var MM = 96 / 25.4, PAGE_H = 267 * MM;
+  // 組み立てたものが A4 縦で何ページになるか
+  function pagesOf(root) {
+    var pages = 1, used = 0;
+    function newPage() { if (used > 0.5) { pages++; used = 0; } }
+    function add(h, tail) {   // tail: 下のすき間(ページの終わりでは切り捨てられるので、入るかどうかには数えない)
+      tail = tail || 0;
+      if (used + h - tail > PAGE_H + 0.5 && used > 0.5) { pages++; used = 0; }
+      used += h;
+      while (used - tail > PAGE_H + 0.5) { pages++; used -= PAGE_H; }   // 1ページより高いもの(分けられてしまう)
+      if (used > PAGE_H) used = PAGE_H;
+    }
+    function top(el) { return el.getBoundingClientRect().top; }
+    function shown(el) { return getComputedStyle(el).display !== 'none'; }
+    function lines(el, slot) {   // 文の段落は行で分けられる(はじめと終わりの2行はいっしょ)
+      var rg = document.createRange(); rg.selectNodeContents(el);
+      var ts = [];
+      [].forEach.call(rg.getClientRects(), function (r) { if (r.height > 0 && !ts.some(function (t) { return Math.abs(t - r.top) < 4; })) ts.push(r.top); });
+      var n = ts.length;
+      if (n <= 4) { add(slot); return; }
+      var lh = slot / n;
+      add(lh * 2);
+      for (var i = 2; i < n - 2; i++) add(lh);
+      add(lh * 2);
+    }
+    function walk(el, slot) {
+      var cs = getComputedStyle(el);
+      if (cs.breakBefore === 'page' || cs.breakBefore === 'always') newPage();
+      if (cs.breakInside === 'avoid' || cs.breakInside === 'avoid-page' || /flex|grid/.test(cs.display)) { add(slot, parseFloat(cs.marginBottom) || 0); return; }
+      var kids = el.tagName === 'TABLE' ? [].slice.call(el.rows) : [].filter.call(el.children, shown);
+      if (el.tagName !== 'TABLE' && kids.every(function (c) { return /^inline/.test(getComputedStyle(c).display) || c.tagName === 'BR'; })) { lines(el, slot); return; }
+      if (el.tagName !== 'TABLE' && kids.some(function (c) { return /^inline/.test(getComputedStyle(c).display); })) { add(slot); return; }
+      var t0 = top(el), end = t0 + slot;
+      add(top(kids[0]) - t0);
+      kids.forEach(function (c, i) { walk(c, (i + 1 < kids.length ? top(kids[i + 1]) : end) - top(c)); });
+    }
+    var kids = [].filter.call(root.children, shown);
+    kids.forEach(function (c, i) {
+      var b = i + 1 < kids.length ? top(kids[i + 1]) : root.getBoundingClientRect().bottom;
+      walk(c, b - top(c));
+    });
+    return pages;
+  }
+  var st = document.createElement('style'); st.textContent = printCssFor('.pm'); document.head.appendChild(st);
+  var pm = document.createElement('div'); pm.className = 'pm';
+  pm.style.cssText = 'position:absolute; left:-10000px; top:0; width:182mm; visibility:hidden;';
+  document.body.appendChild(pm);
+  function measure(html) { pm.innerHTML = html; return pagesOf(pm); }
+
+  var rows = GG.units.filter(function (un) { return un.items.length; }).map(function (un) {
+    var list = un.items.filter(function (it) { return !only || it.checked !== true; });
+    var html = list.length ? unitHtml(un, false) : '';
+    return { u: un, list: list, html: html, pages: list.length ? measure('<div class="gunit">' + html + '</div>') : 0 };
+  });
+  var nQ = function (r) { return r.u.passage ? r.list.length * 5 : r.list.length; };
+  var sumQ = rows.reduce(function (s, r) { return s + nQ(r); }, 0), sumP = rows.reduce(function (s, r) { return s + r.pages; }, 0);
+  function listHtml(listPages) {
+    var at = 2 + listPages;   // まとめて印刷したときの通しページ(表紙 1、一覧のあと)
+    var h = '<section class="ichiran"><h2 class="cv-h2">一覧' + (only ? '(未確認の問題だけ)' : '') + '</h2>' +
+      '<p class="cv-n">問題数・ページ数・問題番号は、印刷した日(' + today + ')のデータから自動で数えています。ページ数は単元ごとに分けて印刷したときの枚数で、( )は 7単元をまとめて印刷したときの通しページです。' +
+      '各ページの「No.」が問題番号の下3けたです。</p>' +
+      '<table class="cv-t"><thead><tr><th class="c-u">単元</th><th class="c-q">問題数</th><th class="c-p">印刷の<br>ページ数</th><th class="c-r">問題番号の範囲</th><th>とくに見ていただきたい点</th><th class="c-w">確認者</th><th class="c-d">確認日</th><th class="c-s">済</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var pt = POINTS[r.u.id] || ['', ''];
+      h += '<tr><td class="c-u"><b>' + r.u.no + '</b> ' + e(r.u.name) + '</td>' +
+        '<td class="c-q">' + (r.list.length ? (r.u.passage ? r.list.length + '文章<br>(' + nQ(r) + '問)' : r.list.length + '問') : 'なし') + '</td>' +
+        '<td class="c-p">' + (r.pages ? r.pages + '<br><small>(p.' + at + '〜' + (at + r.pages - 1) + ')</small>' : '―') + '</td>' +
+        '<td class="c-r">' + (r.list.length ? idRanges(r.list).replace(/, /g, ',<wbr> ') : '―') + (r.u.passage && r.list.length ? '<br><small>問いは -1〜-5</small>' : '') + '</td>' +
+        '<td><b>' + e(pt[0]) + '</b>' + (pt[1] ? '<br><small>' + e(pt[1]) + '</small>' : '') + '</td>' +
+        '<td class="c-w"></td><td class="c-d"></td><td class="c-s"></td></tr>';
+      at += r.pages;
+    });
+    h += '</tbody><tfoot><tr><td class="c-u">合計</td><td class="c-q">' + sumQ + '問</td><td class="c-p">' + sumP + '<br><small>(表紙・一覧を入れて ' + (1 + listPages + sumP) + ')</small></td><td colspan="5"></td></tr></tfoot></table></section>';
+    return h;
+  }
+  var listPages = measure(listHtml(1));
+  var coverPages = measure(coverHtml(listPages));
+  pm.remove(); st.remove();
+
+  function coverHtml(lp) {
+    var q = only ? '&amp;mikakunin=1' : '';
+    return '<section class="cover">' +
+      '<p class="cv-to">国語科の先生へ</p>' +
+      '<h1 class="cv-t1">SPI言語分野 練習問題の確認のお願い</h1>' +
+      '<p class="cv-date">' + today + '</p>' +
+      '<h3>この問題について</h3><ul>' +
+      '<li>就職試験で使われる適性検査「SPI」の言語分野を、生徒が練習するための問題です。</li>' +
+      '<li>生徒は自分のスマートフォンで解きます。1回5問で、選択肢から1つを選ぶ形です(選択肢の並びは毎回変わります)。</li>' +
+      '<li>問題文・選択肢・文章は、すべて自作です。市販の問題集の問題は使っていません。</li>' +
+      '<li>「OK」をいただいた問題だけを生徒に出します。「直す」の問題は、直したあと、もう一度見ていただきます。</li></ul>' +
+      '<h3>見ていただきたいこと</h3><ol class="cv-pts">' +
+      '<li><b>正解が1つに決まっているか</b><br>正解のほかに、正解とも言える選択肢がないか。</li>' +
+      '<li><b>高校生に合ったことばか</b><br>高校を卒業して就職する生徒が知っておきたいことばか。むずかしすぎる語がないか。</li>' +
+      '<li><b>まちがった日本語・不自然な文がないか</b><br>問題文・選択肢・文章のほか、正解の理由(生徒に出す文)とメモも見ていただけると助かります。</li></ol>' +
+      '<p>単元ごとに、とくに見ていただきたい点は、次のページの一覧にあります(全 ' + rows.length + ' 単元・' + sumQ + '問)。</p>' +
+      '<h3>印の付け方</h3><ul>' +
+      '<li>各問の下の「□ OK　□ 直す」のどちらかに印を付けてください。</li>' +
+      '<li>直すところには、<b>赤で</b>書きこんでください(メモ欄やページの空いている所をお使いください)。</li>' +
+      '<li>網かけの行が正解です。選択肢は正解を先頭に並べています(生徒の画面では毎回まぜます)。</li></ul>' +
+      '<div class="cv-ex">□ OK　□ 直す　メモ <span></span></div>' +
+      '<table class="cv-ret"><tr><th>返していただく先</th><td></td></tr><tr><th>締め切り</th><td></td></tr></table>' +
+      '<div class="cv-how"><b>印刷のしかた</b>(依頼する先生用。Chrome・Edge で開き「印刷」。用紙 A4・縦、「ヘッダーとフッター」を外し、「背景のグラフィック」を入れる)<br>' +
+      '・7単元をまとめて: review.html?gengo=all' + q + ' を印刷(表紙・一覧・7単元の順に、全 ' + (1 + lp + sumP) + ' ページ。単元ごとに新しいページから始まります)。<br>' +
+      '・単元ごとに分けて: review.html?gengo=hyoushi' + q + ' で表紙と一覧(' + (1 + lp) + ' ページ)を印刷し、続けて各単元の review.html?gengo=douigo など(一覧の単元の順)を1つずつ印刷。<br>' +
+      '・未確認の問題だけを印刷するときは、どちらも末尾に &amp;mikakunin=1 を付けます(一覧の数も未確認の問題だけになります)。</div>' +
+      '</section>';
+  }
+
+  var tool = '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
+    (all ? '<a href="?gengo=hyoushi' + (only ? '&mikakunin=1' : '') + '">表紙と一覧だけ</a>' : '<a href="?gengo=all' + (only ? '&mikakunin=1' : '') + '">7単元をまとめて</a>') +
+    (only ? '<a href="?gengo=' + gid + '">全部の問題</a>' : '<a href="?gengo=' + gid + '&mikakunin=1">未確認の問題だけ</a>') +
+    '<span class="cv-pg">表紙 ' + coverPages + ' ページ ・ 一覧 ' + listPages + ' ページ' + (all ? ' ・ 全 ' + (coverPages + listPages + sumP) + ' ページ' : '') + '</span></div>';
+  out.innerHTML = tool + coverHtml(listPages) + listHtml(listPages) +
+    (all ? rows.filter(function (r) { return r.html; }).map(function (r) { return '<div class="gunit">' + r.html + '</div>'; }).join('') : '');
 })();
 </script>
 <script>

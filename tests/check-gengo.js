@@ -133,6 +133,277 @@ function checkKeigo(u, f, it, where) {
   }
 }
 
+/* ---- 単元6(文章整序)だけの検査(2026-12-19 先生の承認) ----
+   - つながりの表: 先頭・最後・すぐ後ろのマスがすべてあり、× には理由がある。正しい順のつながりは ○。
+   - すべての並べ方(5つなら120通り、4つなら24通り)を試し、表に合うのは正しい順の1つだけ(gengo.js の tableOrders とは別に数える)。
+   - 形2・3: 最初の文に手がかりのことばがない。ほかの文には手がかり(refs)があり、受ける語はすぐ前の文にあり、それ以外の文にない。
+   - 正解の理由に、記号(ア〜オ・A〜E)を書かない(記号は毎回付けかえるため)。形2・3 は手がかりのことばを理由に書く。 */
+const CLUE_HEAD = /^(この|その|これ|それ|こう|そう|こうした|そうした|しかし|だから|つまり|そのため|このため|ところが|また|さらに|そこで|たとえば|反対に|すると|それでも|ただ)/;
+const CLUE_ANY = /(この|その|これ|それ|こう|そう|しかし|だから|つまり|ところが|また|さらに|そこで|たとえば|反対に|すると|ただ)/;
+EXPECT.seijo = { forms: { 1: 20, 2: 14, 3: 16 } };
+function allPerms(n) {
+  // 辞書順に並べ方を作る(gengo.js の perms とは別の作り方)
+  const out = [];
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (;;) {
+    out.push(a.slice());
+    let i = n - 2;
+    while (i >= 0 && a[i] > a[i + 1]) i--;
+    if (i < 0) return out;
+    let j = n - 1;
+    while (a[j] < a[i]) j--;
+    [a[i], a[j]] = [a[j], a[i]];
+    a.splice(i + 1, n - i - 1, ...a.slice(i + 1).reverse());
+  }
+}
+const orderStats = { cells: 0, x: 0 };
+function checkOrder(u, f, it, where) {
+  const P = it.parts, n = f.n, T = it.table;
+  if (!Array.isArray(P) || P.length !== n || !P.every(str)) { fail(where, '語句(文)が ' + n + ' つでない'); return; }
+  if (new Set(P).size !== n) fail(where, '同じ語句(文)が2つある');
+  P.forEach((s) => { if (/[A-Eア-オ]\s*[→―]/.test(s)) fail(where, '語句(文)に記号がある: ' + s); });
+  if (!T) { fail(where, 'つながりの表がない'); return; }
+  // 表を作ったときの語句(文)の写しと、今の語句(文)を比べる(あとで語句を直したとき、表の見直しを忘れないため。2026-12-19 先生の指示)
+  const TF = it.tableFor;
+  if (!TF || !Array.isArray(TF.parts)) fail(where, '表を作ったときの語句の写し(tableFor)がない');
+  else {
+    const now = f.mode === 'phrase' ? { head: it.head, parts: P, tail: it.tail } : { parts: P };
+    const diffs = [];
+    if (TF.parts.length !== P.length) diffs.push('語句の数');
+    P.forEach((s, i) => { if (TF.parts[i] !== s) diffs.push((i + 1) + '番目「' + TF.parts[i] + '」→「' + s + '」'); });
+    if (f.mode === 'phrase') ['head', 'tail'].forEach((k) => { if (TF[k] !== now[k]) diffs.push((k === 'head' ? '文のはじめ' : '文の終わり') + '「' + TF[k] + '」→「' + now[k] + '」'); });
+    if (diffs.length) fail(where, '語句が変わったので表を見直す: ' + diffs.join(' / '));
+  }
+  const okCell = (c, w) => {
+    if (!Array.isArray(c) || typeof c[0] !== 'boolean') { fail(where, w + ' のマスがない'); return false; }
+    orderStats.cells++;
+    if (!c[0]) { orderStats.x++; if (!str(c[1])) fail(where, w + ' が × なのに理由がない'); else if (BAD.test(c[1])) fail(where, w + ' の理由に NaN などがある'); }
+    return c[0];
+  };
+  if (!Array.isArray(T.first) || T.first.length !== n || !Array.isArray(T.last) || T.last.length !== n || !Array.isArray(T.next) || T.next.length !== n) { fail(where, 'つながりの表の大きさがちがう'); return; }
+  const first = T.first.map((c, i) => okCell(c, '先頭(' + (i + 1) + ')'));
+  const last = T.last.map((c, i) => okCell(c, '最後(' + (i + 1) + ')'));
+  const next = T.next.map((row, i) => {
+    if (!Array.isArray(row) || row.length !== n) { fail(where, 'つながりの表の ' + (i + 1) + ' 行目の長さがちがう'); return []; }
+    return row.map((c, j) => {
+      if (i === j) { if (c !== null) fail(where, '同じ語句どうしのマスが空でない'); return false; }
+      return okCell(c, (i + 1) + '→' + (j + 1));
+    });
+  });
+  if (!first[0]) fail(where, '正しい順の最初が、先頭に来られない(表)');
+  if (!last[n - 1]) fail(where, '正しい順の最後が、最後に来られない(表)');
+  for (let i = 0; i + 1 < n; i++) if (!next[i][i + 1]) fail(where, '正しい順の ' + (i + 1) + '→' + (i + 2) + ' が × になっている');
+  const fits = allPerms(n).filter((p) => first[p[0]] && last[p[n - 1]] && p.every((x, k) => k === 0 || next[p[k - 1]][x]));
+  if (fits.length !== 1) fail(where, '表に合う並べ方が ' + fits.length + ' 通り: ' + fits.slice(0, 4).map((p) => p.map((x) => x + 1).join('')).join(' '));
+  else if (fits[0].some((x, k) => x !== k)) fail(where, '表に合う並べ方が、正しい順でない');
+  // 正解の理由に記号を書かない
+  if (/(^|[^ァ-ヶー])[アイウエオ]([^ァ-ヶー]|$)/.test(it.why) || /(^|[^A-Za-z])[A-E]([^A-Za-z]|$)/.test(it.why)) fail(where, '正解の理由に記号(ア〜オ・A〜E)がある(記号は毎回付けかえる)');
+  if (f.mode === 'phrase') {
+    if (!str(it.head) || !str(it.tail)) fail(where, '文のはじめ(head)・終わり(tail)がない');
+    return;
+  }
+  // 形2・3: 手がかり
+  const R = it.refs;
+  if (!Array.isArray(R) || R.length !== n || R[0] !== null) { fail(where, '手がかり(refs)の形がちがう(最初の文は null)'); return; }
+  if (CLUE_HEAD.test(P[0])) fail(where, '最初の文が手がかりのことばで始まっている: ' + P[0]);
+  for (let j = 1; j < n; j++) {
+    const r = R[j];
+    if (!Array.isArray(r) || !str(r[0])) { fail(where, (j + 1) + ' 番目の文の手がかりがない'); continue; }
+    if (P[j].indexOf(r[0]) < 0) fail(where, '手がかり「' + r[0] + '」が ' + (j + 1) + ' 番目の文にない');
+    if (!CLUE_ANY.test(r[0])) fail(where, '手がかり「' + r[0] + '」に、つなぎのことば・指す言葉がない');
+    if (it.why.indexOf(r[0].split('、')[0].replace(/「/g, '『').replace(/」/g, '』')) < 0) fail(where, '正解の理由に、手がかり「' + r[0] + '」が書いていない');
+    if (r[1] !== null) {
+      if (!str(r[1])) { fail(where, '手がかり「' + r[0] + '」の受ける語がない'); continue; }
+      if (P[j - 1].indexOf(r[1]) < 0) fail(where, '手がかり「' + r[0] + '」の受ける語「' + r[1] + '」が、すぐ前の文にない');
+      P.forEach((s, k) => { if (k !== j - 1 && k !== j && s.indexOf(r[1]) >= 0) fail(where, '受ける語「' + r[1] + '」が ' + (k + 1) + ' 番目の文にもある(つながりが2つになる)'); });
+    }
+  }
+}
+
+/* ---- 単元7(長文の読み取り)だけの検査(2026-12-19 先生の承認) ----
+   - 文章: 700〜900字。空所 {ア}{イ}{a} はちょうど1つずつ。下線部の番号は文章の順(⑴⑵)。空所・下線部はすべて、どれかの問いで聞く。
+   - 問いは5つ: 問1 conj / 問2 blank / 問3 meaning / 問4 content か count / 問5 whole・sum・insert。
+   - conj・sum: 空所ごとに、選択肢に出てくる語の ○/× がある。× には理由。すべての空所が ○ になるのは正解の組み合わせだけ。
+   - ほかの問い: ほかの選択肢ごとのメモ。insert の選択肢は文章に1回だけ出てくる文の終わりで、文章の順。count の選択肢は 1つ〜5つ。
+   - 根拠の文(basis)は、文章の1つの段落にちょうど1回出てくる(空所・下線の印を途中で切らない)。
+   - 下線部を聞く問いの文には、下線部の言葉がそのまま入っている。正解の理由に選択肢の記号(A〜E)を書かない。
+   - 文章の写し(textFor)と今の文章が同じ(ちがうと「文章が変わったので問いを見直す」)。 */
+EXPECT.choubun = { forms: { 1: 10 }, slots: { 4: { content: 7, count: 3 }, 5: { whole: 4, sum: 3, insert: 3 } } };
+const SLOT_TYPES = { 1: ['conj'], 2: ['blank'], 3: ['meaning'], 4: ['content', 'count'], 5: ['whole', 'sum', 'insert'] };
+const passStat = { slots: {}, rows: [] };
+const once = (hay, needle) => { const i = hay.indexOf(needle); return i >= 0 && hay.indexOf(needle, i + 1) < 0; };
+const qn = (s) => String(s).replace(/「/g, '『').replace(/」/g, '』');
+function checkPassage(u, p, where) {
+  if (!Array.isArray(p.paras) || !p.paras.length || !p.paras.every(str)) { fail(where, '文章(paras)がない'); return; }
+  const raw = p.paras.join('\n');
+  const plain = p.paras.map(GG.plainPara).join('');
+  const len = plain.length;
+  if (len < 700 || len > 900) fail(where, '文章が ' + len + '字(700〜900字にする)');
+  if (BAD.test(raw)) fail(where, '文章に NaN などがある');
+  // 文章の写し
+  if (!Array.isArray(p.textFor)) fail(where, '問いを作ったときの文章の写し(textFor)がない');
+  else {
+    const d = [];
+    if (p.textFor.length !== p.paras.length) d.push('段落の数');
+    p.paras.forEach((s, i) => { if (p.textFor[i] !== s) d.push((i + 1) + '段落目'); });
+    if (d.length) fail(where, '文章が変わったので問いを見直す: ' + d.join('・'));
+  }
+  // 空所と下線部
+  const blanks = (raw.match(/\{([^{}]+)\}/g) || []).map((m) => m.slice(1, -1));
+  ['ア', 'イ', 'a'].forEach((k) => { if (blanks.filter((b) => b === k).length !== 1) fail(where, '空所(' + k + ')が文章にちょうど1つない'); });
+  if (blanks.length !== 3) fail(where, '空所が ' + blanks.length + ' つ(ア・イ・a の3つにする)');
+  const uls = (raw.match(/〔([^〔〕]*)〕/g) || []).map((m) => m.charAt(1));
+  const ORDER = ['⑴', '⑵', '⑶'];
+  uls.forEach((k, i) => { if (k !== ORDER[i]) fail(where, '下線部の番号が文章の順(⑴⑵)でない: ' + uls.join('')); });
+  if (uls.length < 1 || uls.length > 2) fail(where, '下線部が ' + uls.length + ' か所');
+  const asked = new Set();
+  if (!Array.isArray(p.qs) || p.qs.length !== 5) { fail(where, '問いが5つでない'); return; }
+  p.qs.forEach((q, i) => {
+    const w = where + ' 問' + (i + 1);
+    const slot = i + 1;
+    if (SLOT_TYPES[slot].indexOf(q.type) < 0) fail(w, '問いの種類が ' + q.type + '(問' + slot + ' は ' + SLOT_TYPES[slot].join('・') + ')');
+    passStat.slots[slot] = passStat.slots[slot] || {};
+    passStat.slots[slot][q.type] = (passStat.slots[slot][q.type] || 0) + 1;
+    if (!str(q.ask) || !str(q.why)) fail(w, '問いの文(ask)か正解の理由(why)がない');
+    if (BAD.test(q.ask) || BAD.test(q.why)) fail(w, '問いの文・理由に NaN などがある');
+    if (/(^|[^A-Za-z])[A-E]([^A-Za-z]|$)/.test(q.why)) fail(w, '正解の理由に選択肢の記号(A〜E)がある(並びをまぜるため書かない)');
+    // 根拠の文
+    if (!Array.isArray(q.basis) || !q.basis.length) fail(w, '正解の根拠の文(basis)がない');
+    else q.basis.forEach((b) => {
+      if (!str(b) || !p.paras.some((s) => once(s, b)) || !once(raw, b)) fail(w, '根拠の文が文章にちょうど1回出てこない: ' + b);
+      if ((b.match(/\{/g) || []).length !== (b.match(/\}/g) || []).length || (b.match(/〔/g) || []).length !== (b.match(/〕/g) || []).length) fail(w, '根拠の文が、空所・下線の印を途中で切っている: ' + b);
+    });
+    // 聞く場所
+    const targets = q.type === 'conj' ? (q.blanks || []) : q.target ? [q.target] : [];
+    targets.forEach((k) => {
+      asked.add(k);
+      if (blanks.indexOf(k) < 0 && uls.indexOf(k) < 0) fail(w, '聞いている空所・下線部(' + k + ')が文章にない');
+      if (uls.indexOf(k) >= 0) {
+        const ut = GG.underlineText(p, k);
+        if (qn(q.ask).indexOf(qn(ut)) < 0 || q.ask.indexOf('下線部' + k) < 0) fail(w, '問いの文に「下線部' + k + '」と下線部の言葉「' + ut + '」がない');
+      }
+    });
+    if ((q.type === 'blank' && q.target !== 'a') || (q.type === 'meaning' && uls.indexOf(q.target) < 0)) fail(w, '聞く場所(target)がちがう');
+    if (q.type === 'conj' || q.type === 'sum') {
+      if (!Array.isArray(q.blanks) || q.blanks.join() !== 'ア,イ') fail(w, '空所が (ア)(イ) でない');
+      if (q.type === 'sum' && (!str(q.summary) || !once(q.summary, '{ア}') || !once(q.summary, '{イ}'))) fail(w, '要約の文に(ア)(イ)がちょうど1つずつない');
+      const all = [q.ans].concat(q.others || []);
+      if (all.length !== 5 || !all.every((c) => Array.isArray(c) && c.length === 2 && c.every(str))) { fail(w, '組み合わせの選択肢が5つ(2語ずつ)でない'); return; }
+      if (new Set(all.map((c) => c.join('|'))).size !== 5) fail(w, '組み合わせの選択肢が重なっている');
+      // 空所ごとの語の ○/×。すべて ○ になる組み合わせは正解だけ
+      const J = q.judge || {};
+      const okWord = (k, word) => {
+        const c = J[k] && J[k][word];
+        if (typeof c !== 'string') { fail(w, '空所(' + k + ')の「' + word + '」の ○/× がない'); return false; }
+        if (!/^(o|o:.+|x:.+)$/.test(c)) fail(w, '空所(' + k + ')の「' + word + '」の ○/× の書き方がちがう(× には理由): ' + c);
+        return c.charAt(0) === 'o';
+      };
+      const fits = all.filter((c) => c.every((word, j) => okWord(q.blanks[j], word)));
+      if (fits.length !== 1) fail(w, 'すべての空所が ○ になる組み合わせが ' + fits.length + ' つ: ' + fits.map((c) => c.join('・')).join(' / '));
+      else if (fits[0] !== all[0]) fail(w, 'すべての空所が ○ になる組み合わせが、正解でない');
+      if (q.ans.some((word) => q.why.indexOf(word) < 0)) fail(w, '正解の理由に、正解の語が書いていない');
+    } else if (q.type === 'count' || q.type === 'insert') {
+      if (!Array.isArray(q.list) || q.list.length !== 5 || new Set(q.list).size !== 5) { fail(w, '選択肢が5つでない・重なっている'); return; }
+      if (q.list.indexOf(q.ans) < 0) fail(w, '正解が選択肢にない');
+      q.list.forEach((c) => { if (c !== q.ans && !str((q.memo || {})[c])) fail(w, '選択肢「' + c + '」のメモがない'); });
+      if (q.type === 'count' && q.list.join() !== '1つ,2つ,3つ,4つ,5つ') fail(w, 'いくつの選択肢が 1つ〜5つ でない');
+      if (q.type === 'insert') {
+        let at = -1;
+        q.list.forEach((c) => {
+          if (!once(plain, c) || c.slice(-1) !== '。') fail(w, '直前の言葉「' + c + '」が、文章に1回だけ出てくる文の終わりでない');
+          const i = plain.indexOf(c);
+          if (i < at) fail(w, '直前の言葉の選択肢が、文章の順でない');
+          at = i;
+        });
+        if (!str(q.sentence) || plain.indexOf(q.sentence) >= 0) fail(w, '入れる文(sentence)がない・すでに文章にある');
+      }
+    } else {
+      if (!str(q.ans) || !Array.isArray(q.others) || q.others.length !== 4) { fail(w, '正解とほかの選択肢4つがない'); return; }
+      q.others.forEach((o) => { if (!Array.isArray(o) || !str(o[0]) || !str(o[1])) fail(w, 'ほかの選択肢「' + (o && o[0]) + '」のメモがない'); });
+      const words = [q.ans].concat(q.others.map((o) => o[0]));
+      if (new Set(words).size !== 5) fail(w, '選択肢が重なっている');
+    }
+  });
+  blanks.concat(uls).forEach((k) => { if (!asked.has(k)) fail(where, '空所・下線部(' + k + ')を聞いている問いがない'); });
+  passStat.rows.push({ 文章: p.id, 話題: p.topic, 字数: len, 問4: p.qs[3] && p.qs[3].type, 問5: p.qs[4] && p.qs[4].type });
+}
+// 画面用に作った問い: 正解がちょうど1つ・選択肢の重なり・正解の位置(まぜる問いだけ)・聞く場所の色
+function passageBuilt(u) {
+  const where0 = '言語 ' + u.no + ' ' + u.name;
+  const ex = EXPECT.choubun;
+  Object.keys(ex.slots).forEach((s) => Object.keys(ex.slots[s]).forEach((t) => {
+    const n = (passStat.slots[s] || {})[t] || 0;
+    if (n !== ex.slots[s][t]) fail(where0, '問' + s + ' の ' + t + ' が ' + n + '(決めた数は ' + ex.slots[s][t] + ')');
+  }));
+  const pos = [0, 0, 0, 0, 0];
+  let built = 0, fixedN = 0;
+  for (let seed = 1; seed <= RUNS; seed++) {
+    const rng = SPI.rng(seed + 7000000);
+    const p = rng.pick(u.items);
+    p.qItems.forEach((it) => {
+      const where = where0 + ' ' + it.id;
+      let q;
+      try { q = GG.build(it, rng); } catch (e) { fail(where, '作れない: ' + e.message); return; }
+      if (q.choices.length !== 5) fail(where, '選択肢が5つでない');
+      if (q.choices.filter((c) => c.ok).length !== 1 || !q.choices[q.answerIndex].ok) fail(where, '正解がちょうど1つでない');
+      if (new Set(q.choices.map((c) => c.text)).size !== 5) fail(where, '選択肢が重なっている');
+      const ansText = Array.isArray(it.q.ans) ? it.q.ans.join('|') : it.q.ans;
+      if (q.choices[q.answerIndex].text !== ansText) fail(where, '正解の選択肢が正解でない');
+      if (q.time !== 360) fail(where, '目安時間が6分でない');
+      if (BAD.test(q.text) || BAD.test(q.why)) fail(where, '問題文に NaN などがある');
+      const html = GG.passageHtml(p, { now: q.target, basis: q.basis });
+      if ((html.match(/<mark class="bs">/g) || []).length !== q.basis.length) fail(where, '根拠の文に色が付かない');
+      q.target.forEach((k) => { if (html.indexOf('now" data-k="' + k + '"') < 0) fail(where, '聞く場所(' + k + ')に色が付かない'); });
+      if (/[{}〔〕]/.test(html.replace(/<[^>]*>/g, ''))) fail(where, '文章の表示に、空所・下線の印が残っている');
+      if (it.q.type === 'count' || it.q.type === 'insert') { fixedN++; return; }
+      pos[q.answerIndex]++; built++;
+    });
+  }
+  const row = { 形: u.no + ' ' + u.name + '(まぜる問い)', 問題数: u.items.length + '文章・' + u.items.length * 5 + '問', 確認済み: u.items.filter((p) => p.checked === true).length + '文章', '目安(秒)': 360 };
+  pos.forEach((c, i) => {
+    row[GG.LETTERS[i]] = pct(c, built);
+    if (c / built < 0.15 || c / built > 0.25) fail(where0, '正解が ' + GG.LETTERS[i] + ' に入る割合が 15〜25% でない (' + pct(c, built) + ')');
+  });
+  row['並びを変えない問い(いくつ・補う位置)'] = fixedN + '/' + (fixedN + built);
+  rows.push(row);
+}
+// 1回 = 1つの文章と5問。最近出した文章は出さない(文章の数の半分まで覚える)。確認済みの文章だけ出す
+function passagePlan(u, where) {
+  for (let seed = 1; seed <= RUNS; seed++) {
+    const plan = GG.planSession(u, SPI.rng(seed), { all: true, recent: [] });
+    if (plan.length !== 5) fail(where, '5問でない');
+    if (new Set(plan.map((it) => it.passage)).size !== 1) fail(where, '1回の5問が、1つの文章の問いでない');
+    if (plan.map((it) => it.no).join() !== '1,2,3,4,5') fail(where, '問1〜問5 の順でない');
+    if (plan.some((it) => it.id !== it.passage.id + '-' + it.no)) fail(where, '問いの番号が「文章の番号-1〜5」でない');
+  }
+  const ls = memStorage();
+  const max = GG.recentMax(u, true);
+  const rng = SPI.rng(12345);
+  let bad = 0, minGap = Infinity;
+  const last = {};
+  for (let s = 0; s < 300; s++) {
+    const recent = SPI.gengoStore.recent(ls, u.id);
+    const p = GG.planSession(u, rng, { all: true, recent: recent })[0].passage;
+    if (recent.indexOf(p.id) >= 0) bad++;
+    if (p.id in last) minGap = Math.min(minGap, s - last[p.id]);
+    last[p.id] = s;
+    SPI.gengoStore.seen(ls, u.id, p.id, max);
+  }
+  if (bad) fail(where, '最近出した文章を選んだ(' + bad + ' 回)');
+  if (SPI.gengoStore.recent(ls, u.id).length !== max) fail(where, '最近出した文章を覚える数が ' + max + ' でない');
+  rows.push({ 形: u.no + ' ' + u.name + '(300回続けたとき)', 問題数: u.items.length + '文章', '覚える数': max + '文章', '同じ文章が再び出るまでの最短(回)': minGap });
+  // 確認済みの文章だけ出す
+  const saved = u.items.map((p) => p.checked);
+  u.items.forEach((p) => { p.checked = false; });
+  if (GG.available(u, false).length !== 0 || GG.planSession(u, SPI.rng(1), {}).length !== 0) fail(where, '確認済みが0文章なのに問題が出る');
+  u.items[3].checked = true;
+  for (let seed = 1; seed <= 50; seed++) {
+    const plan = GG.planSession(u, SPI.rng(seed), {});
+    if (plan.length !== 5 || plan.some((it) => it.passage !== u.items[3] || it.checked !== true)) fail(where, '未確認の文章が生徒に出る');
+  }
+  u.items.forEach((p, i) => { p.checked = saved[i]; });
+}
+
 /* ---- 1. 問題の束(データ)の検査 ---- */
 const allIds = new Set();
 const units = GG.units.filter((u) => u.items.length);
@@ -155,8 +426,8 @@ units.forEach((u) => {
     const rk = it.type || it.rel;   // 単元1・2 は関係、単元3 からは語の種類(単元4 は語のまとまり)で数える
     if (rk) { relCount[it.form] = relCount[it.form] || {}; relCount[it.form][rk] = (relCount[it.form][rk] || 0) + 1; }
     // 正解の理由
-    if (!str(it.why)) fail(where, '正解の理由(why)がない');
-    if (BAD.test(it.why)) fail(where, '正解の理由に NaN などがある');
+    if (!u.passage && !str(it.why)) fail(where, '正解の理由(why)がない');   // 長文(単元7)は問いごとに why を持つ
+    if (!u.passage && BAD.test(it.why)) fail(where, '正解の理由に NaN などがある');
     // 関係の印: 単元1 は 同意・反意。単元2 からは単元の relNames にある種類(例の関係には「その他・同意・反意」を使わない)
     const R = u.relNames;
     if (R) {
@@ -284,7 +555,16 @@ units.forEach((u) => {
       const key = it.form + '|' + (it.ex || []).join('|') + '|' + Array.from(pk).sort().join(',');
       if (seenContent.has(key)) fail(where, '同じ問題がほかにある');
       seenContent.add(key);
-    }
+    } else if (f.kind === 'order') {
+      checkOrder(u, f, it, where);
+      const key = it.form + '|' + (it.parts || []).join('|');
+      if (seenContent.has(key)) fail(where, '同じ問題がほかにある');
+      seenContent.add(key);
+    } else if (f.kind === 'passage') {
+      checkPassage(u, it, where);
+      if (seenContent.has(it.paras && it.paras.join(''))) fail(where, '同じ文章がほかにある');
+      seenContent.add(it.paras && it.paras.join(''));
+    } else fail(where, '形の種類がちがう: ' + f.kind);
     if (u.keigo) checkKeigo(u, f, it, where);
   });
   // 承認された数
@@ -361,14 +641,71 @@ units.forEach((u, i) => {
   });
 });
 
+/* 並べかえ(単元6)を画面用に作ったとき: 記号の付け方から、正解を別に計算し直して比べる */
+function checkOrderBuilt(f, it, q, where, st) {
+  const n = it.parts.length;
+  const L = f.mode === 'phrase' ? GG.LETTERS : ['ア', 'イ', 'ウ', 'エ', 'オ'];
+  // q.shown[j] = 記号 j の語句(文)の、正しい順の番号
+  if (q.shown.slice().sort().join() !== Array.from({ length: n }, (_, i) => i).join()) { fail(where, '記号の付け方がおかしい (' + it.id + ')'); return; }
+  const lab = (p) => L[q.shown.indexOf(p)];
+  // 問題文に、記号の順に語句(文)が出ている
+  let at = -1;
+  if (f.mode !== 'phrase') q.shown.forEach((p, j) => {
+    const i = q.text.indexOf('<b>' + L[j] + '</b>' + GG.esc(it.parts[p]));
+    if (i < 0 || i < at) fail(where, '問題文の記号と文が合わない (' + it.id + ')');
+    at = i;
+  });
+  if (q.why.indexOf('正しい順: ' + Array.from({ length: n }, (_, i) => lab(i)).join(' → ')) < 0) fail(where, '理由の「正しい順」が合わない (' + it.id + ')');
+  let expect;
+  if (f.mode === 'phrase') {
+    st.nth++; st.k[q.ask.k]++;
+    if (q.text.indexOf('[' + (q.ask.k + 1) + ']') < 0) fail(where, '問題文に聞く場所がない (' + it.id + ')');
+    expect = q.choices.map((c, j) => c.text === it.parts[q.ask.k] && q.shown[j] === q.ask.k);
+    if (q.choices.some((c, j) => c.text !== it.parts[q.shown[j]])) fail(where, '選択肢が記号の順でない (' + it.id + ')');
+  } else if (f.mode === 'perm') {
+    const right = Array.from({ length: n }, (_, i) => lab(i)).join('―');
+    expect = q.choices.map((c) => c.text === right);
+    // 並べ方の形・記号の順に並んでいる・まちがいの並びの近さ
+    q.choices.forEach((c) => { if (c.text.split('―').slice().sort().join() !== L.slice(0, n).slice().sort().join()) fail(where, '並べ方の選択肢の形がちがう (' + it.id + ')'); });
+    for (let i = 1; i < q.choices.length; i++) {
+      const a = q.choices[i - 1].text.split('―').map((x) => L.indexOf(x)), b = q.choices[i].text.split('―').map((x) => L.indexOf(x));
+      if (!(a.join('') < b.join(''))) fail(where, '並べ方の選択肢が記号の順に並んでいない (' + it.id + ')');
+    }
+    q.choices.forEach((c) => {
+      if (c.text === right) return;
+      const s = c.text.split('―'), r = right.split('―');
+      const diff = s.filter((x, i) => x !== r[i]).length;
+      if (s[0] === r[0] || diff === 2) st.near++;
+    });
+  } else {
+    if (q.ask.type === 'next') {
+      st.next++;
+      const p0 = q.shown[q.ask.x];
+      if (p0 === n - 1) st.lastAns++;
+      const want = p0 === n - 1 ? L[q.ask.x] + 'が最後の文' : lab(p0 + 1);
+      expect = q.choices.map((c) => c.text === want);
+      if (q.choices.length !== 5 || q.choices.some((c) => c.text === L[q.ask.x])) fail(where, '「次」の選択肢に、聞いた文が入っている (' + it.id + ')');
+      if (q.choices[4].text !== L[q.ask.x] + 'が最後の文') fail(where, '「最後の文」の選択肢が最後にない (' + it.id + ')');
+      if (q.text.indexOf(L[q.ask.x] + 'の次') < 0) fail(where, '問題文に「〜の次」がない (' + it.id + ')');
+    } else {
+      st.nth++; st.k[q.ask.k]++;
+      expect = q.choices.map((c) => c.text === lab(q.ask.k));
+      if (q.text.indexOf((q.ask.k + 1) + '番目') < 0) fail(where, '問題文に「〜番目」がない (' + it.id + ')');
+    }
+  }
+  if (q.choices.some((c, j) => c.ok !== expect[j])) fail(where, '計算し直した正解と合わない (' + it.id + ')');
+}
+
 /* ---- 2. 画面用に作った問題の検査(正解がちょうど1つ・選択肢の重なり・正解の位置) ---- */
 const rows = [];
 units.forEach((u) => {
+  if (u.passage) { passageBuilt(u); return; }
   u.forms.forEach((f) => {
     const where = '言語 ' + u.no + ' ' + u.name + ' / 形' + f.form;
     const pool = u.items.filter((it) => it.form === f.form);
     const n = f.kind === 'combo' ? 6 : 5;
     const pos = new Array(n).fill(0);
+    const ostat = { next: 0, nth: 0, lastAns: 0, near: 0, k: [0, 0, 0, 0, 0] };
     let built = 0;
     for (let seed = 1; seed <= RUNS; seed++) {
       const rng = SPI.rng(seed + 100000 * f.form + 1000000 * u.no);   // 単元・形ごとに種をずらす(同じ種だと同じ位置になるため)
@@ -387,6 +724,7 @@ units.forEach((u) => {
         const hit = q.shown.map((p, j) => (p[2] === true ? j : -1)).filter((j) => j >= 0);
         if (GG.COMBOS[q.answerIndex].join() !== hit.join()) fail(where, 'まぜたあとの正解が合わない (' + it.id + ')');
       }
+      if (f.kind === 'order') checkOrderBuilt(f, it, q, where, ostat);
       if (BAD.test(q.text) || BAD.test(q.why)) fail(where, '問題文に NaN などがある (' + it.id + ')');
       pos[q.answerIndex]++;
     }
@@ -398,6 +736,18 @@ units.forEach((u) => {
     });
     const row = { 形: u.no + '-' + f.form + ' ' + f.name, 問題数: pool.length, 確認済み: pool.filter((it) => it.checked === true).length, '目安(秒)': f.time };
     pos.forEach((c, i) => { row[GG.LETTERS[i]] = pct(c, built); });
+    if (f.kind === 'order') {
+      if (f.mode === 'pos') {
+        row['次/何番目'] = ostat.next + '/' + ostat.nth;
+        row['「最後の文」が正解'] = pct(ostat.lastAns, ostat.next);
+        if (ostat.next < 0.4 * built || ostat.nth < 0.4 * built) fail(where, '「次」と「何番目」の聞き方が偏っている');
+      }
+      if (f.mode !== 'perm') {
+        row['聞く場所 1〜5'] = ostat.k.map((c) => pct(c, ostat.nth)).join(' ');
+        ostat.k.forEach((c) => { if (c < 0.12 * ostat.nth || c > 0.28 * ostat.nth) fail(where, '何番目を聞くかが偏っている'); });
+      }
+      if (f.mode === 'perm') row['まちがいの並びが正解に近い(平均)'] = (ostat.near / built).toFixed(1) + '/4';
+    }
     rows.push(row);
   });
 });
@@ -409,6 +759,7 @@ function memStorage() {
 }
 units.forEach((u) => {
   const where = '組み方 言語 ' + u.name;
+  if (u.passage) { passagePlan(u, where); return; }
   for (let seed = 1; seed <= RUNS; seed++) {
     const rng = SPI.rng(seed);
     const plan = GG.planSession(u, rng, { all: true, recent: [] });
@@ -519,6 +870,8 @@ units.forEach((u) => {
 /* ---- 結果 ---- */
 console.log('言語(種 1〜' + RUNS + ')');
 console.table(rows);
+console.log('言語 7 長文の読み取り: 文章ごとの字数と問いの種類');
+console.table(passStat.rows);
 if (fails) {
   console.log('\n失敗 ' + fails + ' 件:');
   Object.keys(failMsgs).slice(0, 60).forEach((k) => console.log('  ✗ ' + k + (failMsgs[k] > 1 ? ' ×' + failMsgs[k] : '')));
