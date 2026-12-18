@@ -39,10 +39,99 @@ const EXPECT = {
       2: { 用途: 2, '用途・逆': 2, 包含: 2, '包含・逆': 2, 仕事: 4, 原料: 2, '原料・逆': 2, 部分: 2, '部分・逆': 2, 一組: 4, 同類: 4 }
     },
     hits: { 2: { 1: 14, 2: 14 } }
+  },
+  // 2026-12-18 承認: 形1 32(二字熟語 22・和語 10)、形2 24(慣用句 10・ことわざ 8・四字熟語 6)、形3 16(熟語 4・慣用句とことわざ 12)
+  goku: {
+    forms: { 1: 32, 2: 24, 3: 16 },
+    rel: { 1: { 二字熟語: 22, 和語: 10 }, 2: { 慣用句: 10, ことわざ: 8, 四字熟語: 6 }, 3: { 熟語: 4, 慣用句: 8, ことわざ: 4 } }
   }
 };
+// 2026-12-18 承認: 形1 50(用法の見分け)、形2 30(多義語。動詞 15・名詞 10・形容詞 5)
+EXPECT.bunpou = {
+  forms: { 1: 50, 2: 30 },
+  rel: {
+    1: { 'れる・られる': 6, の: 5, ない: 5, で: 4, に: 4, そうだ: 3, ようだ: 4, らしい: 3, ばかり: 4, でも: 4, さえ: 3, 'で(意味)': 3, 'に(意味)': 2 },
+    2: { 動詞: 15, 名詞: 10, 形容詞: 5 }
+  }
+};
+// 2026-12-18 承認: 形1 24(例が尊敬語 10・謙譲語 10・丁寧語 4)、形2 16(当てはまる組が1つ 8・2つ 8)、形3 16(尊敬語 6・謙譲語 6・丁寧語 4)、
+// 形4 14(まちがいの種類ごと)、形5 10(正しいものが1つ 5・2つ 5)
+EXPECT.keigo = {
+  forms: { 1: 24, 2: 16, 3: 16, 4: 14, 5: 10 },
+  rel: {
+    1: { 尊敬語: 10, 謙譲語: 10, 丁寧語: 4 }, 2: { 尊敬語: 6, 謙譲語: 6, 丁寧語: 4 }, 3: { 尊敬語: 6, 謙譲語: 6, 丁寧語: 4 },
+    4: { 二重敬語: 3, 尊敬と謙譲の取りちがえ: 4, 身内を高めている: 3, 仕事の場で避ける言い方: 2, 'お〜できる': 1, 御社と弊社の取りちがえ: 1 }
+  },
+  hits: { 2: { 1: 8, 2: 8 }, 5: { 1: 5, 2: 5 } }
+};
+// 単元5(敬語): 判断の分かれる言い方は、正解にもまちがいにも使わない(2026-12-18 先生の指示)
+const KEIGO_BANNED = ['させていただ', 'ご苦労', '了解しました', 'とんでもございません', 'お伺い', 'お召し上がり', 'お見えに',
+  '参られ', 'まいられ', '申され', 'おられ', 'のほう', 'からお預かり', '貴社', 'お茶', 'ご飯'];
+const KEIGO_AVOID = '仕事の場で避ける言い方';
+// 正しい文に入っていたらおかしい形(二重敬語・お〜できる・アルバイト敬語・謙譲語の命令・面接の弊社)
+const KEIGO_NG_IN_OK = [/になられ/, /おっしゃられ/, /[おご][^、。]{1,5}でき(る|ま)/, /よろしかった/, /弊社/, /[おご][^、。]{1,5}してください/];
+// 下線の印〔 〕(単元4 から)
+const UL = /〔([^〔〕]*)〕/g;
+function underlines(s) { return String(s).match(UL) || []; }
+function ulInner(s) { const m = String(s).match(/〔([^〔〕]*)〕/); return m ? m[1] : ''; }
+// 正解の理由に書く「正解の文の下線部」: 下線部の前の1字(句読点のときは入れない)+ 下線部
+function ulKey(s) {
+  const i = String(s).indexOf('〔');
+  const prev = i > 0 ? s[i - 1] : '';
+  return (/[、。「」\s]/.test(prev) ? '' : prev) + ulInner(s);
+}
+// 単元3 から: 正解と意味の近い選択肢の印。1問に1〜2個(2026-12-18 先生の指示)
+const NEAR = '近い語';
 // 例の関係に使えない印(まちがいの選択肢の印にだけ使う)
 const NOT_EX_REL = ['その他', '同意', '反意'];
+
+/* ---- 単元5(敬語)だけの検査(2026-12-18 先生の承認) ----
+   - 形1〜3: 印は 尊敬語・謙譲語・丁寧語 の3つだけ(例と同じ印は正解だけ、は上の関係の印の検査で確かめる)。
+   - 形4: 正解(まちがった文)の印はまちがいの種類、ほかの4つはすべて「正しい」。形5: 当てはまる文は「正しい」、ほかはまちがいの種類。
+   - 判断の分かれる言い方を使わない。正しい文に、二重敬語などの形が入っていない。
+   - 「〜になります」は物を出す場面だけ。アルバイト敬語の理由は「仕事の場では避ける言い方。〜が適切」。理由に「まちがい・誤り」と書かない。 */
+function checkKeigo(u, f, it, where) {
+  const K = u.keigo;
+  const texts = [];   // 問題・選択肢の文(場面を含む)
+  if (it.sent) texts.push(it.sent);
+  if (it.ans) texts.push(it.ans);
+  (it.ex || []).forEach((x) => texts.push(x));
+  (it.others || []).forEach((o) => texts.push(o[0]));
+  (it.pairs || []).forEach((p) => { texts.push(p[0]); texts.push(p[1]); });
+  texts.concat([it.why]).forEach((s) => KEIGO_BANNED.forEach((b) => { if (String(s).indexOf(b) >= 0) fail(where, '判断の分かれる言い方「' + b + '」を使っている: ' + s); }));
+  if (/まちがい|誤り/.test(it.why)) fail(where, '正解の理由に「まちがい・誤り」と書いている(どこが・どう直すかを書く)');
+  // 文ごとの印: [文, 印]
+  let labeled = [];
+  if (f.judge === 'wrong') {
+    if (K.errors.indexOf(it.rel) < 0) fail(where, '正解のまちがいの種類がない・ちがう: ' + it.rel);
+    it.others.forEach((o) => { if (o[2] !== '正しい') fail(where, 'ほかの選択肢が「正しい」でない: ' + o[0]); });
+    labeled = [[it.ans, it.rel]].concat(it.others.map((o) => [o[0], o[2]]));
+    labeled.forEach((x) => { if (!/^\([^()]+\)\S/.test(x[0])) fail(where, '文のはじめに(場面)がない: ' + x[0]); });
+  } else if (f.judge === 'right') {
+    if (it.rel !== '正しい') fail(where, '形5 の印が「正しい」でない');
+    it.pairs.forEach((p) => { if (p[2] !== true && K.errors.indexOf(p[4]) < 0) fail(where, '正しくない文の、まちがいの種類がない・ちがう: ' + p[1]); });
+    labeled = it.pairs.map((p) => [p[1], p[4]]);
+  } else {
+    if (K.types.indexOf(it.rel) < 0) fail(where, '例の敬語の種類がちがう: ' + it.rel);
+    (it.others || []).forEach((o) => { if (K.types.indexOf(o[2]) < 0) fail(where, '選択肢「' + o[0] + '」の敬語の種類がちがう: ' + o[2]); });
+    (it.pairs || []).forEach((p) => { if (K.types.indexOf(p[4]) < 0) fail(where, '組「' + p[0] + '―' + p[1] + '」の敬語の種類がちがう: ' + p[4]); });
+    labeled = (it.ans ? [[it.ans, it.rel]] : []).concat((it.others || []).map((o) => [o[0], o[2]]));
+  }
+  labeled.forEach((x) => {
+    const s = String(x[0]).replace(/[〔〕]/g, '');
+    if (x[1] === '正しい' || K.types.indexOf(x[1]) >= 0) {
+      KEIGO_NG_IN_OK.forEach((re) => { if (re.test(s)) fail(where, '正しい文(組)に、まちがいの形 ' + re + ' がある: ' + s); });
+    }
+    if (/になります/.test(s)) {
+      // 「〜になります」は、物を出す場面の文だけ(こちら、ご注文の〜になります)。お〜になります(尊敬語)は使ってよい
+      if (x[1] === KEIGO_AVOID) { if (!/こちら、ご注文の.+になります/.test(s)) fail(where, '「〜になります」が物を出す場面の文でない: ' + s); }
+      else if (!/[おご][^、。]{1,6}になります/.test(s)) fail(where, '「〜になります」を使っている: ' + s);
+    }
+  });
+  if (labeled.some((x) => x[1] === KEIGO_AVOID)) {
+    if (it.why.indexOf('仕事の場では避ける言い方') < 0 || it.why.indexOf('が適切') < 0) fail(where, 'アルバイト敬語の理由が「仕事の場では避ける言い方。〜が適切」の書き方でない');
+  }
+}
 
 /* ---- 1. 問題の束(データ)の検査 ---- */
 const allIds = new Set();
@@ -63,7 +152,8 @@ units.forEach((u) => {
     const f = u.formByNo[it.form];
     if (!f) { fail(where, '形の番号がちがう: ' + it.form); return; }
     formCount[it.form] = (formCount[it.form] || 0) + 1;
-    if (it.rel) { relCount[it.form] = relCount[it.form] || {}; relCount[it.form][it.rel] = (relCount[it.form][it.rel] || 0) + 1; }
+    const rk = it.type || it.rel;   // 単元1・2 は関係、単元3 からは語の種類(単元4 は語のまとまり)で数える
+    if (rk) { relCount[it.form] = relCount[it.form] || {}; relCount[it.form][rk] = (relCount[it.form][rk] || 0) + 1; }
     // 正解の理由
     if (!str(it.why)) fail(where, '正解の理由(why)がない');
     if (BAD.test(it.why)) fail(where, '正解の理由に NaN などがある');
@@ -88,7 +178,14 @@ units.forEach((u) => {
     }
 
     if (f.kind === 'pick') {
-      if (!str(it.word) || !str(it.ans)) fail(where, '問題の語・正解がない');
+      // 問いに出すもの: 単元1・2 と単元3 の形3 は語(word)、単元3 の形1・2 は意味の説明(mean)、
+      // 単元5 の形1 は例の組、形3 は例文。形4(正しくないものを選ぶ)は問いの語がない
+      let prompt;
+      if (f.judge) prompt = null;
+      else if (f.pairs) prompt = Array.isArray(it.ex) ? it.ex.join(' ― ') : '';
+      else if (f.underline && !it.word) prompt = it.sent;
+      else prompt = f.choose === 'word' ? it.mean : it.word;
+      if ((prompt !== null && !str(prompt)) || !str(it.ans)) fail(where, '問題の語(意味の説明)・正解がない');
       if (!Array.isArray(it.others) || it.others.length !== 4) { fail(where, 'ほかの選択肢が4つでない'); return; }
       it.others.forEach((o) => {
         if (!Array.isArray(o) || !str(o[0])) fail(where, 'ほかの選択肢の語がない');
@@ -98,18 +195,67 @@ units.forEach((u) => {
       // 選択肢の重なり(正解+ほか4つ。問題の語・例の語は選択肢に入れない)
       const words = [it.ans].concat(it.others.map((o) => o[0]));
       if (new Set(words).size !== words.length) fail(where, '選択肢が重なっている');
-      if (words.indexOf(it.word) >= 0) fail(where, '問題の語が選択肢に入っている');
+      if (words.indexOf(prompt) >= 0) fail(where, '問題の語が選択肢に入っている');
       if (it.ex) {
         if (!Array.isArray(it.ex) || it.ex.length !== 2) fail(where, '例の二語がない');
         else it.ex.forEach((x) => { if (words.indexOf(x) >= 0 || x === it.word) fail(where, '例の語「' + x + '」が問題か選択肢に入っている'); });
       }
-      // 理由の中身が正解と合っている(語と正解の両方が書いてある)
-      if (it.why.indexOf(it.word) < 0 || it.why.indexOf(it.ans) < 0) fail(where, '正解の理由に、問題の語か正解の語が書いていない');
-      const key = it.form + '|' + it.rel + '|' + it.word;
+      // 理由の中身が正解と合っている(単元1・2 は語と正解の両方。単元3 は形1・2 が正解の語、形3 が問いの言葉)
+      if (f.underline) {
+        // 単元4: 例文と5つの選択肢に、下線がちょうど1か所。下線部は同じ語(活用した形も可)。理由に正解の文の下線部
+        const sents = [it.sent].concat(words);
+        sents.forEach((s) => { if (underlines(s).length !== 1) fail(where, '下線が1か所でない: ' + s); });
+        // 下線部が同じ語(単元4。単元5 は敬語の部分に線を引くので、語はそろえない)
+        if (it.word) {
+          const stems = String(it.word).split('・').map((v) => (v.length >= 2 ? v.slice(0, -1) : v));
+          sents.forEach((s) => { const w = ulInner(s); if (!stems.some((st) => w.indexOf(st) === 0)) fail(where, '下線部が「' + it.word + '」でない: ' + s); });
+        }
+        if (new Set(sents).size !== sents.length) fail(where, '例文と同じ文が選択肢にある');
+        if (it.why.indexOf(ulKey(it.ans)) < 0) fail(where, '正解の理由に、正解の文の下線部「' + ulKey(it.ans) + '」が書いていない');
+        if (/[〔〕]/.test(it.why)) fail(where, '正解の理由に下線の印〔 〕がある');
+        // 選択肢の印は、例文と同じ語のまとまり(れる・られる なら れる・られる:〜)
+        if (u.groups) {
+          if (!str(it.type)) fail(where, '語のまとまり(type)がない');
+          const g = String(it.rel).split(':')[0];
+          if (!(g in u.groups)) fail(where, '例文の印の語のまとまりがない: ' + it.rel);
+          // 印の語のまとまりは、形1 は type(れる・られる、で(意味) など)、形2 は下線部の語(かける など)と同じ
+          if (g !== it.type && g !== it.word) fail(where, '例文の印の語のまとまりが、type・word のどちらとも合わない: ' + it.rel);
+          it.others.forEach((o) => { if (String(o[2]).split(':')[0] !== g) fail(where, '選択肢「' + o[0] + '」の印が、例文とちがう語のまとまり: ' + o[2]); });
+        }
+      } else if (f.pairs) {
+        // 単元5 形1: 選択肢は「原形 ― 敬語」の組。敬語の側は1問の中で重ならない。理由に例の敬語と正解の敬語
+        const parts = words.map((w) => String(w).split(' ― '));
+        parts.forEach((p, i) => { if (p.length !== 2 || !str(p[0]) || !str(p[1])) fail(where, '選択肢が「原形 ― 敬語」の形でない: ' + words[i]); });
+        const rights = parts.map((p) => p[1]);
+        if (new Set(rights).size !== rights.length) fail(where, '選択肢の敬語が重なっている');
+        if (words.indexOf(prompt) >= 0) fail(where, '例の組が選択肢に入っている');
+        if (!Array.isArray(it.ex) || it.why.indexOf(it.ex[1]) < 0 || it.why.indexOf(parts[0][1]) < 0) fail(where, '正解の理由に、例の敬語か正解の敬語が書いていない');
+      } else if (f.judge) {
+        // 単元5 形4: まちがいの所(key)が正解の文にあり、理由にも書いてある
+        if (!str(it.key) || it.ans.indexOf(it.key) < 0) fail(where, 'まちがいの所(key)が正解の文にない');
+        else if (it.why.indexOf(it.key) < 0) fail(where, '正解の理由に、まちがいの所「' + it.key + '」が書いていない');
+      } else if (f.choose === 'word') { if (it.why.indexOf(it.ans) < 0) fail(where, '正解の理由に、正解の語が書いていない'); }
+      else if (f.choose === 'mean') { if (it.why.indexOf(it.word) < 0) fail(where, '正解の理由に、問いの言葉が書いていない'); }
+      else if (it.why.indexOf(it.word) < 0 || it.why.indexOf(it.ans) < 0) fail(where, '正解の理由に、問題の語か正解の語が書いていない');
+      if (f.choose) {
+        // 単元3: 語の種類・近い語の数とメモ・答えが問いに書いてない
+        if (!str(it.type)) fail(where, '語の種類(type)がない');
+        const near = it.others.filter((o) => o[2] === NEAR);
+        if (near.length < 1 || near.length > 2) fail(where, '近い語が ' + near.length + ' 個(1問に1〜2個にする)');
+        it.others.forEach((o) => {
+          if (o[2] !== undefined && o[2] !== NEAR) fail(where, '選択肢「' + o[0] + '」の印がちがう: ' + o[2]);
+        });
+        near.forEach((o) => { if (o[1].indexOf('当てはまらない') < 0) fail(where, '近い語「' + o[0] + '」のメモに、どこが当てはまらないかが書いていない'); });
+        if (f.choose === 'word') words.forEach((w) => { if (it.mean.indexOf(w) >= 0) fail(where, '意味の説明の中に、選択肢の語「' + w + '」が入っている'); });
+        if (f.choose === 'mean') words.forEach((w) => { if (w.indexOf(it.word) >= 0) fail(where, '意味の選択肢に、問いの言葉が入っている: ' + w); });
+        if (it.skip !== undefined && !str(it.skip)) fail(where, '入れなかった語(skip)が空');
+      }
+      const key = f.underline ? it.form + '|' + it.sent : f.judge ? it.form + '|' + it.ans : it.form + '|' + (it.rel || it.type) + '|' + prompt;
       if (seenContent.has(key)) fail(where, '同じ形・同じ語・同じ関係の問題がほかにある');
       seenContent.add(key);
     } else if (f.kind === 'combo') {
-      if (!Array.isArray(it.ex) || it.ex.length !== 2 || !str(it.ex[0]) || !str(it.ex[1])) fail(where, '例の二語がない');
+      // 単元5 形5(正しいものを選ぶ)は例がなく、組は [場面, 文, …]
+      if (!f.judge && (!Array.isArray(it.ex) || it.ex.length !== 2 || !str(it.ex[0]) || !str(it.ex[1]))) fail(where, '例の二語がない');
       if (!Array.isArray(it.pairs) || it.pairs.length !== 3) { fail(where, 'ア・イ・ウの組が3つでない'); return; }
       const pk = new Set();
       let hits = 0;
@@ -117,10 +263,13 @@ units.forEach((u) => {
         if (!str(p[0]) || !str(p[1])) fail(where, '組の語がない');
         if (typeof p[2] !== 'boolean') fail(where, '組の「同じ関係か」が true/false でない');
         if (!str(p[3])) fail(where, '組「' + p[0] + '―' + p[1] + '」の理由がない');
-        if (p[2] === true) {
-          hits++;
-          if (it.why.indexOf(p[0]) < 0 || it.why.indexOf(p[1]) < 0) fail(where, '正解の理由に、当てはまる組「' + p[0] + '―' + p[1] + '」が書いていない');
-        }
+        if (p[2] === true) hits++;
+        if (f.judge) {
+          // 単元5 形5: どの文にも見どころ(key)があり、文の中と理由の両方にある
+          if (!str(p[5]) || String(p[1]).indexOf(p[5]) < 0) fail(where, '文「' + p[1] + '」の見どころ(key)が文の中にない');
+          else if (it.why.indexOf(p[5]) < 0) fail(where, '正解の理由に、文の見どころ「' + p[5] + '」が書いていない');
+          if (/[()()]/.test(p[0])) fail(where, '場面にかっこが入っている(かっこは画面で付ける): ' + p[0]);
+        } else if (p[2] === true && (it.why.indexOf(p[0]) < 0 || it.why.indexOf(p[1]) < 0)) fail(where, '正解の理由に、当てはまる組「' + p[0] + '―' + p[1] + '」が書いていない');
         const k = [p[0], p[1]].sort().join('|');
         if (pk.has(k)) fail(where, '組が重なっている');
         pk.add(k);
@@ -132,10 +281,11 @@ units.forEach((u) => {
       hitCount[it.form][hits] = (hitCount[it.form][hits] || 0) + 1;
       // ア・イ・ウの順は毎回まぜるので、理由に記号を書かない
       if (/(^|[^ァ-ヶー])[アイウ]([^ァ-ヶー]|$)/.test(it.why)) fail(where, '正解の理由にア・イ・ウの記号がある(順はまぜるので書かない)');
-      const key = it.form + '|' + it.ex.join('|') + '|' + Array.from(pk).sort().join(',');
+      const key = it.form + '|' + (it.ex || []).join('|') + '|' + Array.from(pk).sort().join(',');
       if (seenContent.has(key)) fail(where, '同じ問題がほかにある');
       seenContent.add(key);
     }
+    if (u.keigo) checkKeigo(u, f, it, where);
   });
   // 承認された数
   const ex = EXPECT[u.id];
@@ -161,8 +311,13 @@ function pairsOf(u) {
   u.items.forEach((it) => {
     if (it.ex) add(it.ex[0], it.ex[1], it);
     if (it.word && it.ans) add(it.word, it.ans, it);
-    (it.others || []).forEach((o) => add(it.word, o[0], it));
+    if (it.word) (it.others || []).forEach((o) => add(it.word, o[0], it));
     (it.pairs || []).forEach((p) => add(p[0], p[1], it));
+    // 単元5 形1: 選択肢そのものが「原形 ― 敬語」の組
+    [it.ans].concat((it.others || []).map((o) => o[0])).forEach((s) => {
+      const p = typeof s === 'string' ? s.split(' ― ') : [];
+      if (p.length === 2) add(p[0], p[1], it);
+    });
   });
   return m;
 }
@@ -172,6 +327,36 @@ units.forEach((u, i) => {
     const theirs = pairsOf(v);
     mine.forEach((id, k) => {
       if (theirs.has(k)) fail('言語 ' + u.no + ' ' + u.name + ' ' + id, '単元' + v.no + '(' + theirs.get(k) + ')と同じ語の組がある: ' + k.replace('|', ' ― '));
+    });
+  });
+});
+
+/* ---- 1c. 単元3 から: 正解の語(形3 は問いの言葉)は、前の単元に出てくる語にしない。単元の中でも重ならない
+   (2026-12-18 先生の指示。前の単元の語は、例の語・問題の語・正解・選択肢・ア・イ・ウの組のどれでも) ---- */
+function wordsOf(u) {
+  const m = new Map();
+  const add = (w, it) => { if (w && !m.has(w)) m.set(w, it.id); };
+  u.items.forEach((it) => {
+    (it.ex || []).forEach((w) => add(w, it));
+    add(it.word, it);
+    add(it.ans, it);
+    (it.others || []).forEach((o) => add(o[0], it));
+    (it.pairs || []).forEach((p) => { add(p[0], it); add(p[1], it); });
+  });
+  return m;
+}
+units.forEach((u, i) => {
+  if (!u.forms.some((f) => f.choose)) return;
+  const keys = new Map();
+  u.items.forEach((it) => {
+    const f = u.formByNo[it.form];
+    const k = f && f.choose === 'mean' ? it.word : it.ans;
+    const where = '言語 ' + u.no + ' ' + u.name + ' ' + it.id;
+    if (keys.has(k)) fail(where, '正解の語(問いの言葉)「' + k + '」が ' + keys.get(k) + ' と重なっている');
+    keys.set(k, it.id);
+    units.slice(0, i).forEach((v) => {
+      const theirs = wordsOf(v);
+      if (theirs.has(k)) fail(where, '正解の語(問いの言葉)「' + k + '」が単元' + v.no + '(' + theirs.get(k) + ')に出てくる');
     });
   });
 });
@@ -240,26 +425,43 @@ units.forEach((u) => {
       if (used.indexOf(ok.id) >= 0) fail(where, 'おかわりが、この回に出した問題');
     }
   }
-  // 最近出した問題: 画面と同じ手順(5問を選ぶ → 1問ずつ seen)で 300 回続けて、recent に入っている問題を選ばない
+  // 最近出した問題: 画面と同じ手順(5問を選ぶ → 1問ずつ seen)で 300 回続けて確かめる(2026-12-18 先生の承認)。
+  // - その形に新しい問題(最近出していない問題)が残っているあいだは、最近出した問題を選ばない。
+  // - 問題の少ない形で新しい問題がなくなったときだけ、その形でいちばん前に出した問題から選ぶ。
   const ls = memStorage();
   const max = GG.recentMax(u, true);
   const rng = SPI.rng(12345);
-  let repeats = 0, minGap = Infinity;
+  const formOf = {};
+  u.items.forEach((it) => { formOf[it.id] = it.form; });
+  let badFresh = 0, badOldest = 0, forced = 0, total = 0, minGap = Infinity;
   const lastShown = {};
   let t = 0;
   for (let s = 0; s < 300; s++) {
     const recent = SPI.gengoStore.recent(ls, u.id);
     const plan = GG.planSession(u, rng, { all: true, recent: recent });
+    u.forms.forEach((f) => {
+      const S = plan.filter((it) => it.form === f.form);
+      const freshN = u.items.filter((it) => it.form === f.form && recent.indexOf(it.id) < 0).length;
+      const fromRecent = S.filter((it) => recent.indexOf(it.id) >= 0).map((it) => it.id);
+      const need = Math.max(0, S.length - freshN);
+      if (fromRecent.length !== need) { badFresh++; return; }
+      if (!need) return;
+      const oldest = recent.filter((id) => formOf[id] === f.form).slice(0, need);
+      if (fromRecent.slice().sort().join() !== oldest.slice().sort().join()) badOldest++;
+      forced += need;
+    });
     plan.forEach((it) => {
-      if (recent.indexOf(it.id) >= 0) repeats++;
+      total++;
       if (it.id in lastShown) minGap = Math.min(minGap, t - lastShown[it.id]);
       lastShown[it.id] = t++;
       SPI.gengoStore.seen(ls, u.id, it.id, max);
     });
   }
-  if (repeats) fail(where, '最近出した問題が ' + repeats + ' 回選ばれた');
+  if (badFresh) fail(where, '新しい問題が残っているのに、最近出した問題を選んだ(' + badFresh + ' 回)');
+  if (badOldest) fail(where, '新しい問題がないとき、その形でいちばん前に出した問題を選んでいない(' + badOldest + ' 回)');
   if (SPI.gengoStore.recent(ls, u.id).length !== max) fail(where, '最近出した問題を覚える数が ' + max + ' でない');
-  rows.push({ 形: u.no + ' ' + u.name + '(300回続けたとき)', 問題数: u.items.length, '覚える数': max, '同じ問題が再び出るまでの最短(問)': minGap });
+  rows.push({ 形: u.no + ' ' + u.name + '(300回続けたとき)', 問題数: u.items.length, '覚える数': max, '同じ問題が再び出るまでの最短(問)': minGap,
+    '新しい問題がなく前の問題を出した': forced + '/' + total });
 
   // 確認済みだけ出す: 未確認の問題は all でないと出ない。確認済みが0問なら出せない(準備中)
   const saved = u.items.map((it) => it.checked);

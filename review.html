@@ -35,6 +35,8 @@
   .gv td { border-top: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
   .gv td.w { white-space: nowrap; font-weight: 700; width: 7em; }
   .gv td.k { white-space: nowrap; width: 3.2em; }
+  .gv td.w.long { white-space: normal; width: 40%; }
+  .gv u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .gv tr.ok td { background: var(--ok-soft); }
   .gv .ans { font-size: 14px; margin: 4px 0 0; }
   .gv .chk { font-size: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
@@ -95,6 +97,9 @@
 <script src="core/gengo.js"></script>
 <script src="gengo/01-douigo.js"></script>
 <script src="gengo/02-nigo.js"></script>
+<script src="gengo/03-goku.js"></script>
+<script src="gengo/04-bunpou.js"></script>
+<script src="gengo/05-keigo.js"></script>
 <script>
 /* 言語の確認(review.html?gengo=douigo)。問題・正解・正解の理由・ほかの選択肢がちがう理由を、1問ずつ並べる。
    選択肢は束に書いた順(正解を先頭)に出す。生徒の画面では毎回まぜる。
@@ -121,7 +126,13 @@
   var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
   var day = new Date();
   // 例の関係の書き方(単元1 は 同じ意味/反対の意味、単元2 からは 関係の種類と向き)と、選択肢ごとの関係の印
-  function relText(rel) {
+  function relText(rel, it) {
+    if (u.keigo) {   // 単元5: 形4 はまちがいの種類、形5 は正しいものを選ぶ、形1〜3 は例の敬語の種類
+      var jf = u.formByNo[it.form].judge;
+      return jf === 'wrong' ? '正解のまちがいの種類: ' + rel : jf === 'right' ? '正しいものをすべて選ぶ' : '例の種類: ' + rel;
+    }
+    if (it && it.type && u.relNames && u.relNames[rel]) return '例文の印: ' + rel;   // 単元4(語:用法)
+    if (it && it.type) return '種類: ' + it.type;   // 単元3 から(二字熟語・慣用句 など)
     if (u.relNames && u.relNames[rel]) return '関係: ' + u.relNames[rel];
     return rel === '同意' ? '同じ意味' : rel === '反意' ? '反対の意味' : (rel || '');
   }
@@ -131,7 +142,11 @@
     u.forms.map(function (f) { return '形' + f.form + ' ' + f.name + ' ' + u.items.filter(function (it) { return it.form === f.form; }).length + '問'; }).join(' / ') + '</p>' +
     '<p class="note noprint">選択肢は「正解 → ほか」の順に並べています(生徒の画面では毎回まぜます)。形3 のア・イ・ウの順も、生徒の画面では毎回まぜます。' +
     '印刷したページの「OK」の問題番号を、まとめて Claude に伝えてください(例: ' + u.id + ' 1-5, 8, 12)。' +
-    (u.relNames ? '【 】は、問題の語(または組)の関係の種類と向きの印です。例と同じ印なのは正解だけです。' : '') + '</p>' +
+    (u.relNames ? '【 】は、問題の語(または組)の関係の種類と向きの印です。例と同じ印なのは正解だけです。' : '') +
+    (u.groups ? '下線部は〔 〕の所です(生徒の画面では下線)。【 】は、その文の下線部の印(語:用法・意味)です。例文と同じ印なのは正解だけです。' : '') +
+    (u.keigo ? '【 】は、その組・文の敬語の種類(尊敬語・謙譲語・丁寧語)か、まちがいの種類の印です。形4・5 の文の( )は場面です。' +
+      '「仕事の場で避ける言い方」(〜になります・よろしかったでしょうか)は、生徒には「仕事の場では避ける言い方。〜が適切」と出します。' : '') +
+    (u.items.some(function (it) { return it.type; }) && !u.groups ?'【近い語】は、正解と意味の近い選択肢です(説明のどこが当てはまらないかをメモに書いています)。「入れず」は、説明がそのまま当てはまるなどの理由で、選択肢に入れなかった語です。' : '') + '</p>' +
     '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
     (only ? '<a href="?gengo=' + u.id + '">全部の問題</a>' : '<a href="?gengo=' + u.id + '&mikakunin=1">未確認の問題だけ</a>') + '</div>' +
     '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate() +
@@ -140,19 +155,22 @@
     var f = u.formByNo[it.form];
     var num = it.id.replace(/^.*-/, '');
     h += '<div class="gv"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
-      '<span>' + relText(it.rel) + '</span><span>目安 ' + f.time + '秒</span>' +
+      '<span>' + relText(it.rel, it) + '</span><span>目安 ' + f.time + '秒</span>' +
       '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span></div>' +
       '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>';
     if (f.kind === 'pick') {
-      h += '<table><tr class="ok"><td class="k">正解</td><td class="w">' + e(it.ans) + '</td><td>' + e(it.why) + '</td></tr>';
-      it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="w">' + e(o[0]) + '</td><td>' + mark(o[2]) + e(o[1]) + '</td></tr>'; });
+      var wc = f.choose === 'mean' || f.underline || f.judge ? 'w long' : 'w';   // 選択肢が文のとき(単元3 形3・単元4・単元5 形3・4)は折り返す
+      h += '<table><tr class="ok"><td class="k">正解</td><td class="' + wc + '">' + GG.mark(e(it.ans)) + '</td><td>' + (f.underline || u.keigo ? mark(it.rel) : '') + e(it.why) + '</td></tr>';
+      it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="' + wc + '">' + GG.mark(e(o[0])) + '</td><td>' + mark(o[2]) + e(o[1]) + '</td></tr>'; });
+      if (it.skip) h += '<tr><td class="k">入れず</td><td colspan="2">' + e(it.skip) + '</td></tr>';
       h += '</table>';
     } else {
       var hit = [];
       h += '<table>';
       it.pairs.forEach(function (p, j) {
         if (p[2] === true) hit.push(j);
-        h += '<tr class="' + (p[2] === true ? 'ok' : '') + '"><td class="k">' + GG.KANA[j] + ' ' + (p[2] === true ? '○' : '×') + '</td><td class="w">' + e(p[0]) + ' ― ' + e(p[1]) + '</td><td>' + mark(p[4]) + e(p[3]) + '</td></tr>';
+        var pt = f.judge ? '(' + e(p[0]) + ')' + e(p[1]) : e(p[0]) + ' ― ' + e(p[1]);   // 単元5 形5 は(場面)文
+        h += '<tr class="' + (p[2] === true ? 'ok' : '') + '"><td class="k">' + GG.KANA[j] + ' ' + (p[2] === true ? '○' : '×') + '</td><td class="w' + (f.judge ? ' long' : '') + '">' + pt + '</td><td>' + mark(p[4]) + e(p[3]) + '</td></tr>';
       });
       var ai = -1;
       GG.COMBOS.forEach(function (c, i) { if (c.join() === hit.join()) ai = i; });

@@ -41,6 +41,10 @@
   GG.esc = function (s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
+  // 下線の印: 〔 〕で囲んだところを下線にする(単元4 文法 から。2026-12-18)。esc したあとの文字に使う
+  GG.mark = function (html) {
+    return String(html).replace(/〔([^〔〕]*)〕/g, '<u class="gu">$1</u>');
+  };
 
   /* ---- 出せる問題 ---- */
   GG.available = function (u, all) {
@@ -103,7 +107,7 @@
       answerIndex = rng.int(0, others.length);
       var labels = others.slice();
       labels.splice(answerIndex, 0, item.ans);
-      choices = labels.map(function (l, i) { return { label: GG.esc(l), text: l, ok: i === answerIndex }; });
+      choices = labels.map(function (l, i) { return { label: GG.mark(GG.esc(l)), text: l, ok: i === answerIndex }; });
     } else if (f.kind === 'combo') {
       // ア・イ・ウの順をまぜる。当てはまる組の記号から、6つの選択肢のどれが正解かが決まる
       var order = rng.shuffle([0, 1, 2]);

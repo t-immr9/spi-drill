@@ -168,3 +168,8 @@ button { font: inherit; color: inherit; }
 .choices.six .ch { gap: 6px; padding: 8px 6px; font-size: 16px; }
 .choices.six .ch b { width: 28px; height: 28px; font-size: 15px; }
 .why { padding: 2px 0; }
+/* ア・イ・ウが文のとき(単元5 形5)。折り返した行を記号の右にそろえる */
+.gq .gp.gs > span { font-size: 16px; padding-left: 1.6em; text-indent: -1.6em; }
+.gq .gp.gs > span b { text-indent: 0; }
+/* 下線部(単元4 文法 から)。暗いモードでも見えるように、オレンジの太めの線 */
+u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--accent); }
