@@ -142,3 +142,29 @@ button { font: inherit; color: inherit; }
 .venn .vs { font-size: 13px; fill: var(--sub); }
 .venn .q { fill: var(--accent); }   /* 聞かれた部分 */
 .step:has(> .venn)::before { content: none; }   /* 図の行には「→」を付けない */
+
+/* ---- 言語(2026-12-18) ---- */
+/* はじめの画面の「非言語」「言語」の切りかえ */
+.field { display: flex; gap: 8px; padding: 12px 16px 0; }
+.field button {
+  flex: 1; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--card);
+  font-weight: 700; font-size: 17px; cursor: pointer;
+}
+.field button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.unit:disabled { cursor: default; opacity: .55; box-shadow: none; }
+.note.teacher { color: var(--accent); font-weight: 700; }
+.qid { font-size: 12px; color: var(--sub); }
+/* 言語の問題文: 指示・例・問いの語を1行ずつ */
+.qtext.gq > span { display: block; }
+.gq .gi { font-size: 15px; color: var(--sub); margin-bottom: 6px; }
+.gq .gi b { color: var(--ink); }
+.gq .gx { font-size: 17px; margin: 2px 0 6px; }
+.gq .gw { font-size: 22px; font-weight: 700; letter-spacing: .04em; }
+.gq .gb { color: var(--accent); }
+.gq .gp > span { display: block; font-size: 18px; padding: 2px 0; }
+.gq .gp b { display: inline-block; width: 1.6em; color: var(--accent); }
+/* 6択(アだけ〜イとウ)は 3列 × 2段 */
+.choices.six { grid-template-columns: repeat(3, 1fr); }
+.choices.six .ch { gap: 6px; padding: 8px 6px; font-size: 16px; }
+.choices.six .ch b { width: 28px; height: 28px; font-size: 15px; }
+.why { padding: 2px 0; }

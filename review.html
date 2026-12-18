@@ -19,6 +19,52 @@
   form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
   input { width: 6em; font: inherit; }
   form button { font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 8px; padding: 6px 16px; }
+  /* 言語の確認(2026-12-18) */
+  .glinks { font-size: 14px; margin: 0 0 10px; }
+  .glinks a { color: var(--ink); margin-right: 10px; }
+  .tool { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 4px; font-size: 14px; }
+  .tool a, .tool button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; text-decoration: none; cursor: pointer; }
+  .tool .pr { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .gv { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+  .gv .hd { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; font-size: 13px; color: var(--sub); }
+  .gv .hd .num { font-size: 18px; font-weight: 800; color: var(--ink); }
+  .gv .hd .st { font-weight: 700; }
+  .gv .hd .st.no { color: var(--accent); }
+  .gv .qtext { margin: 6px 0; box-shadow: none; padding: 8px 12px; }
+  .gv table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .gv td { border-top: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
+  .gv td.w { white-space: nowrap; font-weight: 700; width: 7em; }
+  .gv td.k { white-space: nowrap; width: 3.2em; }
+  .gv tr.ok td { background: var(--ok-soft); }
+  .gv .ans { font-size: 14px; margin: 4px 0 0; }
+  .gv .chk { font-size: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+  .gv .chk .memo { display: inline-block; width: 60%; border-bottom: 1px solid var(--sub); height: 1.2em; vertical-align: bottom; }
+  .ponly { display: none; }
+  @media print {
+    @page { size: A4 portrait; margin: 14mm 14mm 16mm; }
+    :root { --bg: #fff; --ink: #000; --sub: #444; --card: #fff; --line: #999; --ok-soft: #eee; --accent: #000; }
+    body { font-size: 10pt; line-height: 1.35; background: #fff; color: #000; }
+    #app { max-width: none; padding: 0; }
+    .noprint, .hero, form { display: none !important; }
+    .ponly { display: block; font-size: 9.5pt; margin: 0 0 2mm; }
+    h2 { margin: 0 0 1mm; font-size: 13pt; }
+    .note { font-size: 9pt; margin: 0 0 1mm; }
+    .wrap { padding: 0; }
+    .gv { break-inside: avoid; page-break-inside: avoid; border: 1px solid #666; border-radius: 0; margin: 0 0 3mm; padding: 1.5mm 3mm 2mm; }
+    .gv .hd { font-size: 9pt; }
+    .gv .hd .num { font-size: 12pt; }
+    .gv .qtext { border: 0; padding: 0; margin: 1mm 0; font-size: 10pt; }
+    .gv .gq .gi { font-size: 8.5pt; margin-bottom: 0; }
+    .gv .gq .gx { font-size: 10pt; margin: 0; }
+    .gv .gq .gw { font-size: 12pt; }
+    .gv .gq .gp { display: none; }   /* 形3 のア・イ・ウは下の表に同じ順で出すので、印刷では1回だけ */
+    .gv table { font-size: 9pt; }
+    .gv td { padding: 0.6mm 1.5mm; }
+    .gv tr.ok td { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .gv .ans { font-size: 9pt; margin: 1mm 0 0; }
+    .gv .chk { font-size: 9.5pt; margin-top: 1.5mm; padding-top: 1.5mm; }
+    .gv .chk .memo { height: 1.4em; }
+  }
 </style>
 </head>
 <body>
@@ -46,8 +92,80 @@
 <script src="units/11-kumiawase.js"></script>
 <script src="units/12-kakuritsu.js"></script>
 <script src="units/13-shuugou.js"></script>
+<script src="core/gengo.js"></script>
+<script src="gengo/01-douigo.js"></script>
+<script src="gengo/02-nigo.js"></script>
+<script>
+/* 言語の確認(review.html?gengo=douigo)。問題・正解・正解の理由・ほかの選択肢がちがう理由を、1問ずつ並べる。
+   選択肢は束に書いた順(正解を先頭)に出す。生徒の画面では毎回まぜる。
+   &mikakunin=1 で未確認の問題だけ。「印刷」で A4 縦(問題番号・□OK □直す・メモ欄つき)。 */
+(function () {
+  var qs = new URLSearchParams(location.search);
+  var GG = SPI.gengo, e = GG.esc;
+  // どのページにも、言語の確認へのリンクを出す
+  var links = '<p class="glinks noprint">言語の確認: ' + GG.units.filter(function (u) { return u.items.length; }).map(function (u) {
+    return '<a href="?gengo=' + u.id + '">' + u.no + ' ' + u.name + '</a>';
+  }).join('') + (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
+  document.querySelector('#app .wrap').insertAdjacentHTML('afterbegin', links);
+
+  var gid = qs.get('gengo');
+  if (!gid) return;
+  var u = GG.unitById[gid];
+  window.GENGO_REVIEW = true;   // 非言語の表示はしない
+  document.querySelector('#app form').style.display = 'none';
+  document.title = 'SPI 言語 ' + (u ? u.name : '') + '(確認用)';
+  var out = document.getElementById('out');
+  if (!u || !u.items.length) { out.innerHTML = '<p>この単元の問題はまだありません。</p>'; return; }
+  var only = qs.get('mikakunin') === '1';
+  var items = u.items.filter(function (it) { return !only || it.checked !== true; });
+  var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
+  var day = new Date();
+  // 例の関係の書き方(単元1 は 同じ意味/反対の意味、単元2 からは 関係の種類と向き)と、選択肢ごとの関係の印
+  function relText(rel) {
+    if (u.relNames && u.relNames[rel]) return '関係: ' + u.relNames[rel];
+    return rel === '同意' ? '同じ意味' : rel === '反意' ? '反対の意味' : (rel || '');
+  }
+  function mark(label) { return label ? '<b>【' + e(label) + '】</b>' : ''; }
+  var h = '<h2>言語 ' + u.no + ' ' + u.name + (only ? '(未確認の問題だけ)' : '') + '</h2>' +
+    '<p class="note">全 ' + u.items.length + ' 問(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ')。' +
+    u.forms.map(function (f) { return '形' + f.form + ' ' + f.name + ' ' + u.items.filter(function (it) { return it.form === f.form; }).length + '問'; }).join(' / ') + '</p>' +
+    '<p class="note noprint">選択肢は「正解 → ほか」の順に並べています(生徒の画面では毎回まぜます)。形3 のア・イ・ウの順も、生徒の画面では毎回まぜます。' +
+    '印刷したページの「OK」の問題番号を、まとめて Claude に伝えてください(例: ' + u.id + ' 1-5, 8, 12)。' +
+    (u.relNames ? '【 】は、問題の語(または組)の関係の種類と向きの印です。例と同じ印なのは正解だけです。' : '') + '</p>' +
+    '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
+    (only ? '<a href="?gengo=' + u.id + '">全部の問題</a>' : '<a href="?gengo=' + u.id + '&mikakunin=1">未確認の問題だけ</a>') + '</div>' +
+    '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate() +
+    '<br>各問の「□ OK」か「□ 直す」に印を付け、直すところは赤で書きこんでください。網かけの行が正解です。</p>';
+  items.forEach(function (it) {
+    var f = u.formByNo[it.form];
+    var num = it.id.replace(/^.*-/, '');
+    h += '<div class="gv"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
+      '<span>' + relText(it.rel) + '</span><span>目安 ' + f.time + '秒</span>' +
+      '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span></div>' +
+      '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>';
+    if (f.kind === 'pick') {
+      h += '<table><tr class="ok"><td class="k">正解</td><td class="w">' + e(it.ans) + '</td><td>' + e(it.why) + '</td></tr>';
+      it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="w">' + e(o[0]) + '</td><td>' + mark(o[2]) + e(o[1]) + '</td></tr>'; });
+      h += '</table>';
+    } else {
+      var hit = [];
+      h += '<table>';
+      it.pairs.forEach(function (p, j) {
+        if (p[2] === true) hit.push(j);
+        h += '<tr class="' + (p[2] === true ? 'ok' : '') + '"><td class="k">' + GG.KANA[j] + ' ' + (p[2] === true ? '○' : '×') + '</td><td class="w">' + e(p[0]) + ' ― ' + e(p[1]) + '</td><td>' + mark(p[4]) + e(p[3]) + '</td></tr>';
+      });
+      var ai = -1;
+      GG.COMBOS.forEach(function (c, i) { if (c.join() === hit.join()) ai = i; });
+      h += '</table><p class="ans">正解(この並びのとき): <b>' + (ai >= 0 ? GG.LETTERS[ai] + ' ' + GG.COMBO_LABELS[ai] : '(当てはまる組の数がちがう)') + '</b>(選択肢 A アだけ・B イだけ・C ウだけ・D アとイ・E アとウ・F イとウ)<br>正解の理由: ' + e(it.why) + '</p>';
+    }
+    h += '<div class="chk">□ OK　□ 直す　メモ <span class="memo"></span></div></div>';
+  });
+  out.innerHTML = h;
+})();
+</script>
 <script>
 (function () {
+  if (window.GENGO_REVIEW) return;
   var qs = new URLSearchParams(location.search);
   var seed = Number(qs.get('seed')) || 1, n = Math.min(50, Number(qs.get('n')) || 3);
   document.querySelector('[name=seed]').value = seed;

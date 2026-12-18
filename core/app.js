@@ -1,8 +1,12 @@
-/* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/、記録は store.js。 */
+/* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/(非言語)、gengo.js と gengo/(言語)。記録は store.js。
+   はじめの画面で「非言語」「言語」を切りかえる(言語は index.html#gengo)。
+   index.html?all=1 は先生用: 言語の未確認の問題も出す(2026-12-18)。 */
 (function () {
   var SPI = window.SPI;
+  var GG = SPI.gengo;
   var app = document.getElementById('app');
   var PORTAL = 'https://t-immr9.github.io/quiz-portal/';
+  var ALL = /[?&]all=1(&|$)/.test(location.search);
 
   // localStorage が使えないとき(プライベートモードなど)は、その場かぎりの入れ物にする
   var LS = (function () {
@@ -18,29 +22,59 @@
   function pad(x) { return (x < 10 ? '0' : '') + x; }
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function mode() { return location.hash === '#gengo' ? 'gengo' : 'hi'; }
+  function recText(r) { return r && r.asked ? '<b>' + r.correct + '/' + r.asked + '</b><br>' + r.plays + '回' : 'まだ'; }
 
-  /* ---- 単元の一覧 ---- */
+  /* ---- 単元の一覧(非言語・言語) ---- */
   function renderHome() {
     stopTimer();
     S = null;
-    var rec = SPI.store.load(LS);
+    var m = mode();
     var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a>' +
-      '<h1>SPI <b>非言語</b>ドリル</h1>' +
-      '<p>就職試験(SPI)の非言語の練習。1回5問・A〜E の5択。数値は毎回かわります。</p></header>' +
-      '<div class="wrap"><p class="note">単元を選んでください。電卓は使わずに、筆算で解きましょう。</p><ul class="units">';
+      '<h1>SPI <b>' + (m === 'gengo' ? '言語' : '非言語') + '</b>ドリル</h1>' +
+      '<p>' + (m === 'gengo' ? '就職試験(SPI)の言語(国語)の練習。1回5問。本番と同じ形の5択・6択です。'
+        : '就職試験(SPI)の非言語の練習。1回5問・A〜E の5択。数値は毎回かわります。') + '</p></header>' +
+      '<nav class="field"><button data-act="mode" data-m="hi" class="' + (m === 'hi' ? 'on' : '') + '">非言語</button>' +
+      '<button data-act="mode" data-m="gengo" class="' + (m === 'gengo' ? 'on' : '') + '">言語</button></nav>' +
+      '<div class="wrap">';
+    if (m === 'gengo') h += gengoList();
+    else h += hiList();
+    h += '<p class="note" style="margin-top:14px">記録(正答/問題数・回数)は、このブラウザに保存されます。非言語と言語は別々に記録します。おかわりの問題は数えません。</p></div>';
+    app.innerHTML = h;
+    window.scrollTo(0, 0);
+  }
+
+  function hiList() {
+    var rec = SPI.store.load(LS);
+    var h = '<p class="note">単元を選んでください。電卓は使わずに、筆算で解きましょう。</p><ul class="units">';
     SPI.units.forEach(function (u) {
-      var r = rec.units[u.id];
-      var rs = r && r.asked ? '<b>' + r.correct + '/' + r.asked + '</b><br>' + r.plays + '回' : 'まだ';
       h += '<li><button class="unit" data-act="start" data-u="' + u.id + '">' +
         '<span class="no">' + u.no + '</span>' +
         '<span><span class="nm">' + u.name + '</span><br><span class="ty">' + u.types.map(function (t) { return t.name; }).join('・') + '</span></span>' +
-        '<span class="rec">' + rs + '</span></button></li>';
+        '<span class="rec">' + recText(rec.units[u.id]) + '</span></button></li>';
     });
     h += '</ul>';
     if (SPI.units.length < 13) h += '<p class="note" style="margin-top:14px">ほかの単元は、じゅんびしています。</p>';
-    h += '<p class="note" style="margin-top:14px">記録(正答/問題数・回数)は、このブラウザに保存されます。おかわりの問題は数えません。</p></div>';
-    app.innerHTML = h;
-    window.scrollTo(0, 0);
+    return h;
+  }
+
+  function gengoList() {
+    var rec = SPI.gengoStore.load(LS);
+    var h = ALL ? '<p class="note teacher">先生用の表示です(?all=1)。まだ確認していない問題も出します。</p>' : '';
+    h += '<p class="note">単元を選んでください。言語は、1問を短い時間で解くのが本番のこつです。</p><ul class="units">';
+    GG.units.forEach(function (u) {
+      var n = GG.available(u, ALL).length;
+      if (!n) {
+        h += '<li><button class="unit" disabled><span class="no">' + u.no + '</span>' +
+          '<span><span class="nm">' + u.name + '</span></span><span class="rec">準備中</span></button></li>';
+        return;
+      }
+      h += '<li><button class="unit" data-act="gstart" data-u="' + u.id + '">' +
+        '<span class="no">' + u.no + '</span>' +
+        '<span><span class="nm">' + u.name + '</span><br><span class="ty">' + u.forms.map(function (f) { return f.name; }).join('・') + '</span></span>' +
+        '<span class="rec">' + recText(rec.units[u.id]) + '</span></button></li>';
+    });
+    return h + '</ul>';
   }
 
   /* ---- 1回(5問)を始める ---- */
@@ -53,20 +87,40 @@
     showQuestion(false);
   }
 
-  function showQuestion(isOkawari) {
+  function startGengo(id, again) {
+    var u = GG.unitById[id];
+    if (!u) return;
+    var rng = SPI.rng();
+    var plan = GG.planSession(u, rng, { all: ALL, recent: SPI.gengoStore.recent(LS, u.id) });
+    if (!plan.length) return;
+    if (!again) history.pushState({ spi: 'q' }, '');
+    S = { gengo: true, unit: u, rng: rng, plan: plan, i: 0, results: [], used: plan.map(function (it) { return it.id; }) };
+    showQuestion(false);
+  }
+
+  function showQuestion(isOkawari, item) {
     stopTimer();
-    var type = S.plan[S.i];
-    var q = SPI.build(type, S.rng);
-    S.cur = { q: q, okawari: isOkawari, t0: Date.now(), done: false };
+    var q, letters;
+    if (S.gengo) {
+      item = item || S.plan[S.i];
+      q = GG.build(item, S.rng);
+      SPI.gengoStore.seen(LS, S.unit.id, item.id, GG.recentMax(S.unit, ALL));
+      letters = GG.LETTERS;
+    } else {
+      q = SPI.build(S.plan[S.i], S.rng);
+      letters = SPI.LETTERS;
+    }
+    S.cur = { q: q, okawari: isOkawari, t0: Date.now(), done: false, letters: letters };
     var h = '<header class="top"><button class="back" data-act="quit">← やめる</button>' +
-      '<div class="ttl">' + S.unit.no + ' ' + S.unit.name + '</div><div class="cnt">' + (S.i + 1) + ' / ' + S.plan.length + '</div></header>' +
+      '<div class="ttl">' + (S.gengo ? '言語 ' : '') + S.unit.no + ' ' + S.unit.name + '</div><div class="cnt">' + (S.i + 1) + ' / ' + S.plan.length + '</div></header>' +
       '<div class="wrap">' +
-      '<div class="meta"><span class="tag">' + q.name + '</span>' + (isOkawari ? '<span class="okw">おかわり</span>' : '') + '</div>' +
+      '<div class="meta"><span class="tag">' + q.name + '</span>' + (isOkawari ? '<span class="okw">おかわり</span>' : '') +
+      (S.gengo && ALL ? '<span class="qid">' + q.id + (q.item.checked ? '' : ' 未確認') + '</span>' : '') + '</div>' +
       '<div class="timer" id="timer"><div class="bar"><i id="tbar"></i></div>' +
       '<div class="tl"><span id="tel">0秒</span><span class="msg" id="tmsg">目安 ' + q.time + '秒</span></div></div>' +
-      '<p class="qtext">' + q.text + '</p><ol class="choices">';
+      '<p class="qtext' + (S.gengo ? ' gq' : '') + '">' + q.text + '</p><ol class="choices' + (q.wide ? ' six' : '') + '">';
     q.choices.forEach(function (c, i) {
-      h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + SPI.LETTERS[i] + '</b><span>' + c.label + '</span></button></li>';
+      h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + letters[i] + '</b><span>' + c.label + '</span></button></li>';
     });
     h += '</ol><div id="fb"></div></div>';
     app.innerHTML = h;
@@ -109,8 +163,9 @@
       else btns[k].classList.add('dim');
     }
 
+    var store = S.gengo ? SPI.gengoStore : SPI.store;
     if (!cur.okawari) {
-      SPI.store.answer(LS, S.unit.id, ok, today());
+      store.answer(LS, S.unit.id, ok, today());
       S.results.push({ name: q.name, ok: ok, sec: sec, inTime: inTime, okawari: null });
     } else {
       S.results[S.results.length - 1].okawari = ok;
@@ -118,8 +173,10 @@
 
     var last = S.i === S.plan.length - 1;
     var nextBtn = '<button class="btn" data-act="next">' + (last ? '結果を見る' : '次の問題へ') + '</button>';
-    var steps = '<div class="box sol"><h3>' + (ok ? '解き方' : '正しい解き方') + '</h3>' +
-      q.steps.map(function (s) { return '<div class="step">' + s + '</div>'; }).join('') + '</div>';
+    var steps = S.gengo
+      ? '<div class="box sol"><h3>正解の理由</h3><div class="why">' + q.why + '</div></div>'
+      : '<div class="box sol"><h3>' + (ok ? '解き方' : '正しい解き方') + '</h3>' +
+        q.steps.map(function (s) { return '<div class="step">' + s + '</div>'; }).join('') + '</div>';
     var time = '<p class="time">かかった時間 ' + sec + '秒(目安 ' + q.time + '秒)' + (inTime ? '' : ' ・ 目安をこえました') + '</p>';
     var h;
     if (ok) {
@@ -127,13 +184,28 @@
     } else {
       // どの選択肢を選んでも同じ表示(選んだ選択肢ごとの説明は出さない)
       var right = q.choices[q.answerIndex];
+      var okwBtn = '<button class="btn" data-act="okawari">おかわり(数値を変えてもう1問)</button>';
+      if (S.gengo) {
+        // 言語のおかわり: 同じ形の別の問題。出せる問題がなければ次へ
+        S.nextOkawari = cur.okawari ? null : GG.pickOkawari(S.unit, q.item, S.used, SPI.gengoStore.recent(LS, S.unit.id), S.rng, ALL);
+        okwBtn = S.nextOkawari ? '<button class="btn" data-act="okawari">おかわり(同じ形の別の問題)</button>' : nextBtn;
+      }
       h = '<div class="fb ng"><h2>✕ 不正解</h2>' +
-        '<p class="ans">正解は <b>' + SPI.LETTERS[q.answerIndex] + '</b> ' + right.label + '</p>' + time + steps +
-        (cur.okawari ? nextBtn : '<button class="btn" data-act="okawari">おかわり(数値を変えてもう1問)</button>') + '</div>';
+        '<p class="ans">正解は <b>' + cur.letters[q.answerIndex] + '</b> ' + right.label + '</p>' + time + steps +
+        (cur.okawari ? nextBtn : okwBtn) + '</div>';
     }
     var fb = document.getElementById('fb');
     fb.innerHTML = h;
     setTimeout(function () { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+
+  function okawari() {
+    if (!S.gengo) { showQuestion(true); return; }
+    var it = S.nextOkawari;
+    if (!it) { next(); return; }
+    S.nextOkawari = null;
+    S.used.push(it.id);
+    showQuestion(true, it);
   }
 
   function next() {
@@ -144,11 +216,11 @@
   /* ---- 結果 ---- */
   function renderResult() {
     stopTimer();
-    SPI.store.finish(LS, S.unit.id, today());
+    (S.gengo ? SPI.gengoStore : SPI.store).finish(LS, S.unit.id, today());
     var r = S.results;
     var okN = r.filter(function (x) { return x.ok; }).length;
     var inN = r.filter(function (x) { return x.inTime; }).length;
-    var h = '<header class="top"><div class="ttl">' + S.unit.no + ' ' + S.unit.name + ' の結果</div></header><div class="wrap">' +
+    var h = '<header class="top"><div class="ttl">' + (S.gengo ? '言語 ' : '') + S.unit.no + ' ' + S.unit.name + ' の結果</div></header><div class="wrap">' +
       '<div class="score"><div class="big">' + okN + '<small> / ' + r.length + ' 問 正解</small></div>' +
       '<div>目安の時間の中で答えた問題: ' + inN + ' / ' + r.length + '</div></div><ul class="rlist">';
     r.forEach(function (x, i) {
@@ -156,7 +228,7 @@
       h += '<li><span class="mk ' + (x.ok ? 'o' : 'x') + '">' + (x.ok ? '⭕' : '✕') + '</span><span>' + (i + 1) + '. ' + x.name + '</span>' +
         '<span class="sm">' + x.sec + '秒' + ok2 + '</span></li>';
     });
-    h += '</ul><button class="btn" data-act="again">もう1回(数値がかわります)</button>' +
+    h += '</ul><button class="btn" data-act="again">' + (S.gengo ? 'もう1回(別の問題が出ます)' : 'もう1回(数値がかわります)') + '</button>' +
       '<button class="btn sub" data-act="home">単元の一覧へ</button></div>';
     app.innerHTML = h;
     S.cur = null;
@@ -169,10 +241,16 @@
     if (!b) return;
     var act = b.getAttribute('data-act');
     if (act === 'start') startUnit(b.getAttribute('data-u'));
+    else if (act === 'gstart') startGengo(b.getAttribute('data-u'));
+    else if (act === 'mode') {
+      // 非言語・言語の切りかえ(「戻る」の履歴は増やさない)
+      history.replaceState(null, '', location.pathname + location.search + (b.getAttribute('data-m') === 'gengo' ? '#gengo' : ''));
+      renderHome();
+    }
     else if (act === 'pick') pick(Number(b.getAttribute('data-i')));
     else if (act === 'next') next();
-    else if (act === 'okawari') showQuestion(true);
-    else if (act === 'again') startUnit(S.unit.id, true);
+    else if (act === 'okawari') okawari();
+    else if (act === 'again') { if (S.gengo) startGengo(S.unit.id, true); else startUnit(S.unit.id, true); }
     else if (act === 'home') history.back();
     else if (act === 'quit') {
       if (confirm('やめますか?(答えた問題の記録は残ります)')) history.back();
