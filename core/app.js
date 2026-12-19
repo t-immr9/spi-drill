@@ -131,7 +131,7 @@
     q.choices.forEach(function (c, i) {
       h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + GG.LETTERS[i] + '</b><span>' + c.label + '</span></button></li>';
     });
-    h += '</ol><div id="fb"></div></div></div>';
+    h += '</ol><div id="fb"></div>' + qno(q) + '</div></div>';
     app.innerHTML = h;
     window.scrollTo(0, 0);
     if (!first) scrollPassage();
@@ -155,6 +155,9 @@
     if (!open) { cw.classList.remove('first'); document.getElementById('psgx').textContent = '問いにもどる'; window.scrollTo(0, 0); }
     else setTimeout(scrollPassage, 0);
   }
+
+  // 言語の問題番号を右下に小さく出す(生徒が「おかしい」と思ったときに番号を伝えてもらうため。2026-12-19 先生の指示)
+  function qno(q) { return '<p class="qno">' + q.id + '</p>'; }
 
   function showQuestion(isOkawari, item) {
     stopTimer();
@@ -181,7 +184,7 @@
     q.choices.forEach(function (c, i) {
       h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + letters[i] + '</b><span>' + c.label + '</span></button></li>';
     });
-    h += '</ol><div id="fb"></div></div>';
+    h += '</ol><div id="fb"></div>' + (S.gengo ? qno(q) : '') + '</div>';
     app.innerHTML = h;
     window.scrollTo(0, 0);
     tick();

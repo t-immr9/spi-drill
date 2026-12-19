@@ -106,6 +106,11 @@
   .cv-t tfoot td { font-weight: 700; }
   .cv-t small { font-size: 11px; color: var(--sub); }
   .tool .cv-pg { color: var(--sub); }
+  /* 要確認・抜き取り(&shibori=1。2026-12-19) */
+  .gv .hd .tg { border: 1px solid var(--sub); border-radius: 4px; padding: 0 6px; font-weight: 700; color: var(--ink); }
+  .gv .hd .tg.yk-t { border: 2px solid #c0392b; color: #c0392b; }
+  .gv .yk { border: 2px solid #c0392b; border-radius: 6px; background: #fff6f4; color: #000; padding: 4px 8px; margin: 6px 0; font-size: 14px; }
+  .gv .yk b { color: #c0392b; margin-right: 6px; }
   @media print {
     @page { size: A4 portrait; margin: 14mm 14mm 16mm; }
     :root { --bg: #fff; --ink: #000; --sub: #444; --card: #fff; --line: #999; --ok-soft: #eee; --accent: #000; }
@@ -151,13 +156,13 @@
     .cover + .ichiran, .ichiran + .gunit, .gunit + .gunit { break-before: page; page-break-before: always; }
     .cover { font-size: 11pt; line-height: 1.6; }
     .cover .cv-to { font-size: 11pt; }
-    .cover .cv-t1 { font-size: 19pt; margin: 8mm 0 1mm; padding: 5mm 0; border-color: #000; }
+    .cover .cv-t1 { font-size: 19pt; margin: 4mm 0 1mm; padding: 4mm 0; border-color: #000; }
     .cover .cv-date { font-size: 9pt; margin: 1mm 0 2mm; }
-    .cover h3 { font-size: 12.5pt; margin: 6mm 0 1.5mm; border-left-color: #000; }
+    .cover h3 { font-size: 12.5pt; margin: 4.5mm 0 1.5mm; border-left-color: #000; }
     .cover .cv-ex { font-size: 10pt; margin-top: 1.5mm; }
-    .cover .cv-ret { margin: 7mm 0 4mm; font-size: 11pt; }
+    .cover .cv-ret { margin: 5mm 0 3mm; font-size: 11pt; }
     .cover .cv-ret th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .cover .cv-ret td { height: 15mm; }
+    .cover .cv-ret td { height: 10mm; }
     .cover .cv-how { font-size: 8pt; line-height: 1.5; color: #000; padding-top: 1.5mm; margin-top: 3mm; }
     .ichiran .cv-h2 { font-size: 14pt; margin: 0 0 1.5mm; }
     .ichiran .cv-n { font-size: 9pt; color: #000; margin: 0 0 2mm; }
@@ -168,6 +173,9 @@
     .cv-t tbody td { height: 27mm; }
     .cv-t tr { break-inside: avoid; page-break-inside: avoid; }
     .cv-t small { font-size: 8pt; color: #333; }
+    .gv .hd .tg, .gv .hd .tg.yk-t { border: 1.5px solid #000; color: #000; }
+    .gv .yk { border: 2.5px solid #000; border-radius: 0; background: #fff; padding: 1mm 2mm; margin: 1mm 0; font-size: 9.5pt; font-weight: 700; }
+    .gv .yk b { color: #000; }
   }
 </style>
 </head>
@@ -214,7 +222,7 @@
   // どのページにも、言語の確認へのリンクを出す
   var links = '<p class="glinks noprint">言語の確認: ' + GG.units.filter(function (u) { return u.items.length; }).map(function (u) {
     return '<a href="?gengo=' + u.id + '">' + u.no + ' ' + u.name + '</a>';
-  }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a>' +
+  }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a><a href="?gengo=all&shibori=1">要確認と抜き取りだけ(国語科へ)</a>' +
     (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
   document.querySelector('#app .wrap').insertAdjacentHTML('afterbegin', links);
 
@@ -224,6 +232,15 @@
   document.querySelector('#app form').style.display = 'none';
   var out = document.getElementById('out');
   var only = qs.get('mikakunin') === '1';
+  /* &shibori=1: 「要確認」(youkakunin)と「抜き取り」(nukitori)の問題だけ(2026-12-19)。全問は AI が確かめ済みで、国語科にはこの2つだけをお願いする */
+  var shibori = !only && qs.get('shibori') === '1';
+  var QM = only ? '&mikakunin=1' : shibori ? '&shibori=1' : '';   // 今の絞り方(リンクに付ける)
+  function picked(it) { return shibori ? !!(it.youkakunin || it.nukitori) : !only || it.checked !== true; }
+  var MODE_NAME = only ? '(未確認の問題だけ)' : shibori ? '(要確認と抜き取りの問題だけ)' : '';
+  function modeLinks(id) {   // 絞り方を切りかえるリンク(今のもの以外)
+    return [['', '全部の問題'], ['&shibori=1', '要確認と抜き取りだけ'], ['&mikakunin=1', '未確認の問題だけ']].filter(function (m) { return m[0] !== QM; })
+      .map(function (m) { return '<a href="?gengo=' + id + m[0] + '">' + m[1] + '</a>'; }).join('');
+  }
   var day = new Date();
   var today = day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate();
   var u;   // 今つくっている単元(下の関数が使う。unitHtml が決める)
@@ -317,29 +334,34 @@
   /* 1単元の確認用ページ。tools = 画面のボタン(印刷・未確認だけ)を出すか */
   function unitHtml(unit, tools) {
   u = unit;
-  var items = u.items.filter(function (it) { return !only || it.checked !== true; });
+  var items = u.items.filter(picked);
   var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
-  var h = '<h2>言語 ' + u.no + ' ' + u.name + (only ? '(未確認の問題だけ)' : '') + '</h2>' +
-    '<p class="note">全 ' + u.items.length + (u.passage ? ' 文章(' + u.items.length * 5 + '問)' : ' 問') + '(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ')。' +
+  var nYk = u.items.filter(function (it) { return it.youkakunin; }).length, nNk = u.items.filter(function (it) { return it.nukitori; }).length;
+  var h = '<h2>言語 ' + u.no + ' ' + u.name + MODE_NAME + '</h2>' +
+    '<p class="note">全 ' + u.items.length + (u.passage ? ' 文章(' + u.items.length * 5 + '問)' : ' 問') + '(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ' ・ 要確認 ' + nYk + ' ・ 抜き取り ' + nNk + ')。' +
+    (shibori ? '「要確認」は、AI の確認で気になる点があった' + (u.passage ? '文章' : '問題') + 'です(四角の中が気になる点)。「抜き取り」は、ほかの' + (u.passage ? '文章' : '問題') + 'からくじで選んだものです。' : '') +
     u.forms.map(function (f) { return '形' + f.form + ' ' + f.name + ' ' + u.items.filter(function (it) { return it.form === f.form; }).length + '問'; }).join(' / ') + '</p>' +
     '<p class="note noprint">選択肢は「正解 → ほか」の順に並べています(生徒の画面では毎回まぜます)。形3 のア・イ・ウの順も、生徒の画面では毎回まぜます。' +
     '印刷したページの「OK」の問題番号を、まとめて Claude に伝えてください(例: ' + u.id + ' 1-5, 8, 12)。' +
     (u.relNames ? '【 】は、問題の語(または組)の関係の種類と向きの印です。例と同じ印なのは正解だけです。' : '') +
     (u.groups ? '下線部は〔 〕の所です(生徒の画面では下線)。【 】は、その文の下線部の印(語:用法・意味)です。例文と同じ印なのは正解だけです。' : '') +
     (u.keigo ? '【 】は、その組・文の敬語の種類(尊敬語・謙譲語・丁寧語)か、まちがいの種類の印です。形4・5 の文の( )は場面です。' +
-      '「仕事の場で避ける言い方」(〜になります・よろしかったでしょうか)は、生徒には「仕事の場では避ける言い方。〜が適切」と出します。' : '') +
+      '判断の分かれる言い方(させていただく・よろしかったでしょうか・〜になります など)は、正解にもまちがいにも使っていません。' : '') +
     (u.passage ? '1つの文章に問いが5つ付きます(生徒の画面は、文章と5問で目安6分)。組み合わせの問い(問1、要約)は、空所ごとに選択肢に出てくる語の ○/× を下の表に書いています。すべての空所が ○ になるのは正解だけです。× の行は色を付けています。× の判断が正しいか、ほかの選択肢が正解とも言えないかを中心に見てください。' : '') +
     (u.items.some(function (it) { return it.type; }) && !u.groups ?'【近い語】は、正解と意味の近い選択肢です(説明のどこが当てはまらないかをメモに書いています)。「入れず」は、説明がそのまま当てはまるなどの理由で、選択肢に入れなかった語です。' : '') + '</p>' +
     (tools ? '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
-    (only ? '<a href="?gengo=' + u.id + '">全部の問題</a>' : '<a href="?gengo=' + u.id + '&mikakunin=1">未確認の問題だけ</a>') + '</div>' : '') +
+    modeLinks(u.id) + '</div>' : '') +
     '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + today +
-    '<br>各問の「□ OK」か「□ 直す」に印を付け、直すところは赤で書きこんでください。網かけの行が正解です。</p>';
+    '<br>各問の「□ OK」か「□ 直す」に印を付け、直すところは赤で書きこんでください。網かけの行が正解です。' +
+    (shibori ? '<br>「要確認」の' + (u.passage ? '文章' : '問題') + 'は、四角で囲んだ「気になる点」を中心に見てください。「抜き取り」の' + (u.passage ? '文章' : '問題') + 'は、ふつうに見てください。' : '') + '</p>';
   items.forEach(function (it) {
     var f = u.formByNo[it.form];
     var num = it.id.replace(/^.*-/, '');
     h += '<div class="gv' + (u.passage ? ' pg' : '') + '"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
       '<span>' + (u.passage ? e(it.topic || '') : relText(it.rel, it)) + '</span><span>目安 ' + (u.passage ? '6分(文章と5問)' : f.time + '秒') + '</span>' +
-      '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span></div>' +
+      '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span>' +
+      (it.youkakunin ? '<span class="tg yk-t">要確認</span>' : it.nukitori ? '<span class="tg">抜き取り</span>' : '') + '</div>' +
+      (it.youkakunin ? '<p class="yk"><b>気になる点</b> ' + e(it.youkakunin) + '</p>' : '') +
       (f.kind === 'order' || f.kind === 'passage' ? '' : '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>');
     if (f.kind === 'passage') {
       h += passageView(it);
@@ -472,29 +494,40 @@
   function measure(html) { pm.innerHTML = html; return pagesOf(pm); }
 
   var rows = GG.units.filter(function (un) { return un.items.length; }).map(function (un) {
-    var list = un.items.filter(function (it) { return !only || it.checked !== true; });
+    var list = un.items.filter(picked);
     var html = list.length ? unitHtml(un, false) : '';
-    return { u: un, list: list, html: html, pages: list.length ? measure('<div class="gunit">' + html + '</div>') : 0 };
+    var per = un.passage ? 5 : 1;
+    return { u: un, list: list, html: html, pages: list.length ? measure('<div class="gunit">' + html + '</div>') : 0,
+      all: un.items.length * per, yk: un.items.filter(function (it) { return it.youkakunin; }).length * per, nk: un.items.filter(function (it) { return it.nukitori; }).length * per };
   });
   var nQ = function (r) { return r.u.passage ? r.list.length * 5 : r.list.length; };
   var sumQ = rows.reduce(function (s, r) { return s + nQ(r); }, 0), sumP = rows.reduce(function (s, r) { return s + r.pages; }, 0);
+  var sumAll = rows.reduce(function (s, r) { return s + r.all; }, 0), sumYk = rows.reduce(function (s, r) { return s + r.yk; }, 0), sumNk = rows.reduce(function (s, r) { return s + r.nk; }, 0);
   function listHtml(listPages) {
     var at = 2 + listPages;   // まとめて印刷したときの通しページ(表紙 1、一覧のあと)
-    var h = '<section class="ichiran"><h2 class="cv-h2">一覧' + (only ? '(未確認の問題だけ)' : '') + '</h2>' +
+    var h = '<section class="ichiran"><h2 class="cv-h2">一覧' + MODE_NAME + '</h2>' +
       '<p class="cv-n">問題数・ページ数・問題番号は、印刷した日(' + today + ')のデータから自動で数えています。ページ数は単元ごとに分けて印刷したときの枚数で、( )は 7単元をまとめて印刷したときの通しページです。' +
-      '各ページの「No.」が問題番号の下3けたです。</p>' +
-      '<table class="cv-t"><thead><tr><th class="c-u">単元</th><th class="c-q">問題数</th><th class="c-p">印刷の<br>ページ数</th><th class="c-r">問題番号の範囲</th><th>とくに見ていただきたい点</th><th class="c-w">確認者</th><th class="c-d">確認日</th><th class="c-s">済</th></tr></thead><tbody>';
+      '各ページの「No.」が問題番号の下3けたです。' + (shibori ? '「全問」は単元の問題の数(AI が確認済み)、「要確認」「抜き取り」が今回見ていただく問題です。長文の読み取りは1文章に5問です。' : '') + '</p>' +
+      '<table class="cv-t"><thead><tr><th class="c-u">単元</th>' +
+      (shibori ? '<th class="c-q">全問</th><th class="c-q">要確認</th><th class="c-q">抜き<br>取り</th>' : '<th class="c-q">問題数</th>') +
+      '<th class="c-p">印刷の<br>ページ数</th><th class="c-r">問題番号' + (shibori ? '' : 'の範囲') + '</th><th>とくに見ていただきたい点</th><th class="c-w">確認者</th><th class="c-d">確認日</th><th class="c-s">済</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var pt = POINTS[r.u.id] || ['', ''];
       h += '<tr><td class="c-u"><b>' + r.u.no + '</b> ' + e(r.u.name) + '</td>' +
-        '<td class="c-q">' + (r.list.length ? (r.u.passage ? r.list.length + '文章<br>(' + nQ(r) + '問)' : r.list.length + '問') : 'なし') + '</td>' +
+        (shibori ? '<td class="c-q">' + r.all + '問</td><td class="c-q">' + r.yk + '問</td><td class="c-q">' + r.nk + '問</td>' :
+        '<td class="c-q">' + (r.list.length ? (r.u.passage ? r.list.length + '文章<br>(' + nQ(r) + '問)' : r.list.length + '問') : 'なし') + '</td>') +
         '<td class="c-p">' + (r.pages ? r.pages + '<br><small>(p.' + at + '〜' + (at + r.pages - 1) + ')</small>' : '―') + '</td>' +
-        '<td class="c-r">' + (r.list.length ? idRanges(r.list).replace(/, /g, ',<wbr> ') : '―') + (r.u.passage && r.list.length ? '<br><small>問いは -1〜-5</small>' : '') + '</td>' +
+        '<td class="c-r">' + (!r.list.length ? '―' : shibori ? [['要確認', 'youkakunin'], ['抜き取り', 'nukitori']].map(function (k) {
+          var l = r.list.filter(function (it) { return it[k[1]]; });
+          return '<small>' + k[0] + '</small> ' + (l.length ? idRanges(l).replace(/^[a-z]+-<wbr>/, '').replace(/, /g, ',<wbr> ') : 'なし');
+        }).join('<br>') : idRanges(r.list).replace(/, /g, ',<wbr> ')) + (r.u.passage && r.list.length ? '<br><small>問いは -1〜-5</small>' : '') + '</td>' +
         '<td><b>' + e(pt[0]) + '</b>' + (pt[1] ? '<br><small>' + e(pt[1]) + '</small>' : '') + '</td>' +
         '<td class="c-w"></td><td class="c-d"></td><td class="c-s"></td></tr>';
       at += r.pages;
     });
-    h += '</tbody><tfoot><tr><td class="c-u">合計</td><td class="c-q">' + sumQ + '問</td><td class="c-p">' + sumP + '<br><small>(表紙・一覧を入れて ' + (1 + listPages + sumP) + ')</small></td><td colspan="5"></td></tr></tfoot></table></section>';
+    h += '</tbody><tfoot><tr><td class="c-u">合計</td>' +
+      (shibori ? '<td class="c-q">' + sumAll + '問</td><td class="c-q">' + sumYk + '問</td><td class="c-q">' + sumNk + '問</td>' : '<td class="c-q">' + sumQ + '問</td>') +
+      '<td class="c-p">' + sumP + '<br><small>(表紙・一覧を入れて ' + (1 + listPages + sumP) + ')</small></td><td colspan="5"></td></tr></tfoot></table></section>';
     return h;
   }
   var listPages = measure(listHtml(1));
@@ -502,7 +535,7 @@
   pm.remove(); st.remove();
 
   function coverHtml(lp) {
-    var q = only ? '&amp;mikakunin=1' : '';
+    var q = QM.replace('&', '&amp;');
     return '<section class="cover">' +
       '<p class="cv-to">国語科の先生へ</p>' +
       '<h1 class="cv-t1">SPI言語分野 練習問題の確認のお願い</h1>' +
@@ -511,12 +544,17 @@
       '<li>就職試験で使われる適性検査「SPI」の言語分野を、生徒が練習するための問題です。</li>' +
       '<li>生徒は自分のスマートフォンで解きます。1回5問で、選択肢から1つを選ぶ形です(選択肢の並びは毎回変わります)。</li>' +
       '<li>問題文・選択肢・文章は、すべて自作です。市販の問題集の問題は使っていません。</li>' +
-      '<li>「OK」をいただいた問題だけを生徒に出します。「直す」の問題は、直したあと、もう一度見ていただきます。</li></ul>' +
+      (shibori ?
+        '<li><b>全 ' + sumAll + '問は、AI(Claude)が1問ずつ確かめました。</b>今回お願いするのは、そのうち次の2つだけです(合わせて ' + sumQ + '問)。<br>' +
+        '・<b>要確認</b>(' + sumYk + '問) … AI の確認で気になる点があった問題、AI が直した問題。四角で囲んだ「気になる点」を中心に見てください。<br>' +
+        '・<b>抜き取り</b>(' + sumNk + '問) … 気になる点のなかった問題から、単元ごとに1割(少なくとも5問)をくじで選んだもの。ふつうに見てください。</li>' +
+        '<li>抜き取りの問題に直す所がなければ、その単元のほかの問題も「OK」として扱う予定です。</li>' :
+        '<li>「OK」をいただいた問題だけを生徒に出します。「直す」の問題は、直したあと、もう一度見ていただきます。</li>') + '</ul>' +
       '<h3>見ていただきたいこと</h3><ol class="cv-pts">' +
       '<li><b>正解が1つに決まっているか</b><br>正解のほかに、正解とも言える選択肢がないか。</li>' +
       '<li><b>高校生に合ったことばか</b><br>高校を卒業して就職する生徒が知っておきたいことばか。むずかしすぎる語がないか。</li>' +
       '<li><b>まちがった日本語・不自然な文がないか</b><br>問題文・選択肢・文章のほか、正解の理由(生徒に出す文)とメモも見ていただけると助かります。</li></ol>' +
-      '<p>単元ごとに、とくに見ていただきたい点は、次のページの一覧にあります(全 ' + rows.length + ' 単元・' + sumQ + '問)。</p>' +
+      '<p>単元ごとに、とくに見ていただきたい点は、次のページの一覧にあります(全 ' + rows.length + ' 単元・' + (shibori ? '今回 ' : '') + sumQ + '問)。</p>' +
       '<h3>印の付け方</h3><ul>' +
       '<li>各問の下の「□ OK　□ 直す」のどちらかに印を付けてください。</li>' +
       '<li>直すところには、<b>赤で</b>書きこんでください(メモ欄やページの空いている所をお使いください)。</li>' +
@@ -525,14 +563,14 @@
       '<table class="cv-ret"><tr><th>返していただく先</th><td></td></tr><tr><th>締め切り</th><td></td></tr></table>' +
       '<div class="cv-how"><b>印刷のしかた</b>(依頼する先生用。Chrome・Edge で開き「印刷」。用紙 A4・縦、「ヘッダーとフッター」を外し、「背景のグラフィック」を入れる)<br>' +
       '・7単元をまとめて: review.html?gengo=all' + q + ' を印刷(表紙・一覧・7単元の順に、全 ' + (1 + lp + sumP) + ' ページ。単元ごとに新しいページから始まります)。<br>' +
-      '・単元ごとに分けて: review.html?gengo=hyoushi' + q + ' で表紙と一覧(' + (1 + lp) + ' ページ)を印刷し、続けて各単元の review.html?gengo=douigo など(一覧の単元の順)を1つずつ印刷。<br>' +
-      '・未確認の問題だけを印刷するときは、どちらも末尾に &amp;mikakunin=1 を付けます(一覧の数も未確認の問題だけになります)。</div>' +
+      '・単元ごとに分けて: review.html?gengo=hyoushi' + q + ' で表紙と一覧(' + (1 + lp) + ' ページ)を印刷し、続けて各単元の review.html?gengo=douigo' + q + ' など(一覧の単元の順)を1つずつ印刷。<br>' +
+      '・末尾が &amp;shibori=1 なら要確認と抜き取りだけ、&amp;mikakunin=1 なら未確認だけ、何も付けなければ全部の問題(文法・敬語を全部見ていただくとき)。</div>' +
       '</section>';
   }
 
   var tool = '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
-    (all ? '<a href="?gengo=hyoushi' + (only ? '&mikakunin=1' : '') + '">表紙と一覧だけ</a>' : '<a href="?gengo=all' + (only ? '&mikakunin=1' : '') + '">7単元をまとめて</a>') +
-    (only ? '<a href="?gengo=' + gid + '">全部の問題</a>' : '<a href="?gengo=' + gid + '&mikakunin=1">未確認の問題だけ</a>') +
+    (all ? '<a href="?gengo=hyoushi' + QM + '">表紙と一覧だけ</a>' : '<a href="?gengo=all' + QM + '">7単元をまとめて</a>') +
+    modeLinks(gid) +
     '<span class="cv-pg">表紙 ' + coverPages + ' ページ ・ 一覧 ' + listPages + ' ページ' + (all ? ' ・ 全 ' + (coverPages + listPages + sumP) + ' ページ' : '') + '</span></div>';
   out.innerHTML = tool + coverHtml(listPages) + listHtml(listPages) +
     (all ? rows.filter(function (r) { return r.html; }).map(function (r) { return '<div class="gunit">' + r.html + '</div>'; }).join('') : '');

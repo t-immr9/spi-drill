@@ -60,14 +60,15 @@ EXPECT.keigo = {
   forms: { 1: 24, 2: 16, 3: 16, 4: 14, 5: 10 },
   rel: {
     1: { 尊敬語: 10, 謙譲語: 10, 丁寧語: 4 }, 2: { 尊敬語: 6, 謙譲語: 6, 丁寧語: 4 }, 3: { 尊敬語: 6, 謙譲語: 6, 丁寧語: 4 },
-    4: { 二重敬語: 3, 尊敬と謙譲の取りちがえ: 4, 身内を高めている: 3, 仕事の場で避ける言い方: 2, 'お〜できる': 1, 御社と弊社の取りちがえ: 1 }
+    4: { 二重敬語: 3, 尊敬と謙譲の取りちがえ: 4, 身内を高めている: 4, 'お〜できる': 2, 御社と弊社の取りちがえ: 1 }
   },
   hits: { 2: { 1: 8, 2: 8 }, 5: { 1: 5, 2: 5 } }
 };
 // 単元5(敬語): 判断の分かれる言い方は、正解にもまちがいにも使わない(2026-12-18 先生の指示)
 const KEIGO_BANNED = ['させていただ', 'ご苦労', '了解しました', 'とんでもございません', 'お伺い', 'お召し上がり', 'お見えに',
-  '参られ', 'まいられ', '申され', 'おられ', 'のほう', 'からお預かり', '貴社', 'お茶', 'ご飯'];
-const KEIGO_AVOID = '仕事の場で避ける言い方';
+  '参られ', 'まいられ', '申され', 'おられ', 'のほう', 'からお預かり', '貴社', 'お茶', 'ご飯', 'よろしかった'];
+// 2026-12-19 外部の確認: アルバイト敬語(よろしかったでしょうか・〜になります)も判断の分かれる言い方に移した。まちがいの種類にもしない
+const KEIGO_GONE = ['仕事の場で避ける言い方', 'アルバイト敬語'];
 // 正しい文に入っていたらおかしい形(二重敬語・お〜できる・アルバイト敬語・謙譲語の命令・面接の弊社)
 const KEIGO_NG_IN_OK = [/になられ/, /おっしゃられ/, /[おご][^、。]{1,5}でき(る|ま)/, /よろしかった/, /弊社/, /[おご][^、。]{1,5}してください/];
 // 下線の印〔 〕(単元4 から)
@@ -89,7 +90,7 @@ const NOT_EX_REL = ['その他', '同意', '反意'];
    - 形1〜3: 印は 尊敬語・謙譲語・丁寧語 の3つだけ(例と同じ印は正解だけ、は上の関係の印の検査で確かめる)。
    - 形4: 正解(まちがった文)の印はまちがいの種類、ほかの4つはすべて「正しい」。形5: 当てはまる文は「正しい」、ほかはまちがいの種類。
    - 判断の分かれる言い方を使わない。正しい文に、二重敬語などの形が入っていない。
-   - 「〜になります」は物を出す場面だけ。アルバイト敬語の理由は「仕事の場では避ける言い方。〜が適切」。理由に「まちがい・誤り」と書かない。 */
+   - 「〜になります」は、尊敬語の「お〜になります・ご〜になります」のほかは使わない(2026-12-19)。理由に「まちがい・誤り」と書かない。 */
 function checkKeigo(u, f, it, where) {
   const K = u.keigo;
   const texts = [];   // 問題・選択肢の文(場面を含む)
@@ -122,15 +123,12 @@ function checkKeigo(u, f, it, where) {
     if (x[1] === '正しい' || K.types.indexOf(x[1]) >= 0) {
       KEIGO_NG_IN_OK.forEach((re) => { if (re.test(s)) fail(where, '正しい文(組)に、まちがいの形 ' + re + ' がある: ' + s); });
     }
-    if (/になります/.test(s)) {
-      // 「〜になります」は、物を出す場面の文だけ(こちら、ご注文の〜になります)。お〜になります(尊敬語)は使ってよい
-      if (x[1] === KEIGO_AVOID) { if (!/こちら、ご注文の.+になります/.test(s)) fail(where, '「〜になります」が物を出す場面の文でない: ' + s); }
-      else if (!/[おご][^、。]{1,6}になります/.test(s)) fail(where, '「〜になります」を使っている: ' + s);
-    }
+    // 「〜になります」は、お〜になります・ご〜になります(尊敬語)のほかは使わない(物を出すときの「〜になります」は判断が分かれる)
+    if (/になります/.test(s.replace(/[おご][^、。]{1,6}になります/g, ''))) fail(where, '判断の分かれる「〜になります」を使っている: ' + s);
+    if (KEIGO_GONE.indexOf(x[1]) >= 0) fail(where, 'なくしたまちがいの種類「' + x[1] + '」を使っている');
   });
-  if (labeled.some((x) => x[1] === KEIGO_AVOID)) {
-    if (it.why.indexOf('仕事の場では避ける言い方') < 0 || it.why.indexOf('が適切') < 0) fail(where, 'アルバイト敬語の理由が「仕事の場では避ける言い方。〜が適切」の書き方でない');
-  }
+  if (/仕事の場では避ける/.test(it.why)) fail(where, '正解の理由に、なくした種類「仕事の場では避ける言い方」が残っている');
+  if (K.errors.some((x) => KEIGO_GONE.indexOf(x) >= 0)) fail(where, 'まちがいの種類の一覧に、なくした種類が残っている');
 }
 
 /* ---- 単元6(文章整序)だけの検査(2026-12-19 先生の承認) ----
@@ -407,6 +405,18 @@ function passagePlan(u, where) {
 /* ---- 1. 問題の束(データ)の検査 ---- */
 const allIds = new Set();
 const units = GG.units.filter((u) => u.items.length);
+// 抜き取りの数: 要確認でない問題の1割(少なくとも5問)。長文は1文章=5問として文章の数で数える(tools/nukitori.js と同じ決まり)
+const nukiRows = [];
+units.forEach((u) => {
+  const per = u.passage ? 5 : 1;
+  const free = u.items.filter((it) => !it.youkakunin).length;
+  const want = Math.min(free, Math.ceil(Math.max(5, Math.ceil(free * per / 10)) / per));
+  const got = u.items.filter((it) => it.nukitori).length;
+  if (got !== want) fail('言語 ' + u.no + ' ' + u.name, '抜き取りの数が ' + got + '(決まりでは ' + want + '。node tools/nukitori.js で選び直す)');
+  nukiRows.push({ 単元: u.no + ' ' + u.name, 全問: u.items.length * per, 要確認: u.items.filter((it) => it.youkakunin).length * per, 抜き取り: got * per });
+});
+console.log('\n要確認・抜き取り(2026-12-19)');
+console.table(nukiRows);
 units.forEach((u) => {
   const where0 = '言語 ' + u.no + ' ' + u.name;
   const seenContent = new Set();
@@ -420,6 +430,11 @@ units.forEach((u) => {
     allIds.add(it.id);
     // 確認の印
     if (typeof it.checked !== 'boolean') fail(where, '確認の印(checked: true/false)がない');
+    // 要確認・抜き取りの印(2026-12-19)
+    if ('youkakunin' in it && (!str(it.youkakunin) || it.youkakunin.length > 120)) fail(where, '要確認(youkakunin)の気になる点が空か長すぎる(1〜2行)');
+    if ('nukitori' in it && it.nukitori !== true) fail(where, '抜き取りの印は nukitori: true だけ');
+    if (it.youkakunin && it.nukitori) fail(where, '要確認の問題が抜き取りになっている');
+    if (it.youkakunin && it.checked) fail(where, '要確認の問題が確認済みになっている');
     const f = u.formByNo[it.form];
     if (!f) { fail(where, '形の番号がちがう: ' + it.form); return; }
     formCount[it.form] = (formCount[it.form] || 0) + 1;
