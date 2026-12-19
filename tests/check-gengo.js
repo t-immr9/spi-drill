@@ -407,12 +407,24 @@ const allIds = new Set();
 const units = GG.units.filter((u) => u.items.length);
 // 抜き取りの数: 要確認でない問題の1割(少なくとも5問)。長文は1文章=5問として文章の数で数える(tools/nukitori.js と同じ決まり)
 const nukiRows = [];
+// 固定(tools/nukitori-kotei.json があるとき。国語科に渡してから返ってくるまで): 抜き取りは固定した番号のままか確かめる。
+// 数の決まりは確かめない(固定のあとで要確認が増えても、選び直さないため)。要確認の増減は表に出すだけ。
+const KOTEI_FILE = path.join(ROOT, 'tools', 'nukitori-kotei.json');
+const KOTEI = fs.existsSync(KOTEI_FILE) ? JSON.parse(fs.readFileSync(KOTEI_FILE, 'utf8')) : null;
+if (KOTEI) {
+  const now = units.reduce((a, u) => a.concat(u.items.filter((it) => it.nukitori).map((it) => it.id)), []);
+  const lost = KOTEI.nukitori.filter((id) => !now.includes(id)), added = now.filter((id) => !KOTEI.nukitori.includes(id));
+  if (lost.length || added.length) fail('言語 抜き取りの固定', '固定した抜き取り(' + KOTEI.date + ')と変わった。外れた: ' + (lost.join(' ') || 'なし') + ' / 増えた: ' + (added.join(' ') || 'なし') + '(固定のあいだは選び直さない)');
+  const nowY = units.reduce((a, u) => a.concat(u.items.filter((it) => it.youkakunin).map((it) => it.id)), []);
+  const yAdd = nowY.filter((id) => !KOTEI.youkakunin.includes(id)), yLost = KOTEI.youkakunin.filter((id) => !nowY.includes(id));
+  console.log('\n抜き取りは ' + KOTEI.date + ' から固定(国語科に渡したもの)。固定のあとで要確認になった: ' + (yAdd.join(' ') || 'なし') + ' / 要確認でなくなった: ' + (yLost.join(' ') || 'なし'));
+}
 units.forEach((u) => {
   const per = u.passage ? 5 : 1;
   const free = u.items.filter((it) => !it.youkakunin).length;
   const want = Math.min(free, Math.ceil(Math.max(5, Math.ceil(free * per / 10)) / per));
   const got = u.items.filter((it) => it.nukitori).length;
-  if (got !== want) fail('言語 ' + u.no + ' ' + u.name, '抜き取りの数が ' + got + '(決まりでは ' + want + '。node tools/nukitori.js で選び直す)');
+  if (!KOTEI && got !== want) fail('言語 ' + u.no + ' ' + u.name, '抜き取りの数が ' + got + '(決まりでは ' + want + '。node tools/nukitori.js で選び直す)');
   nukiRows.push({ 単元: u.no + ' ' + u.name, 全問: u.items.length * per, 要確認: u.items.filter((it) => it.youkakunin).length * per, 抜き取り: got * per });
 });
 console.log('\n要確認・抜き取り(2026-12-19)');
@@ -433,7 +445,7 @@ units.forEach((u) => {
     // 要確認・抜き取りの印(2026-12-19)
     if ('youkakunin' in it && (!str(it.youkakunin) || it.youkakunin.length > 120)) fail(where, '要確認(youkakunin)の気になる点が空か長すぎる(1〜2行)');
     if ('nukitori' in it && it.nukitori !== true) fail(where, '抜き取りの印は nukitori: true だけ');
-    if (it.youkakunin && it.nukitori) fail(where, '要確認の問題が抜き取りになっている');
+    if (!KOTEI && it.youkakunin && it.nukitori) fail(where, '要確認の問題が抜き取りになっている');   // 固定のあいだは、抜き取りの問題を直して要確認にしてもよい(抜き取りのまま)
     if (it.youkakunin && it.checked) fail(where, '要確認の問題が確認済みになっている');
     const f = u.formByNo[it.form];
     if (!f) { fail(where, '形の番号がちがう: ' + it.form); return; }

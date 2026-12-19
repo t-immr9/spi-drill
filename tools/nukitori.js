@@ -1,5 +1,6 @@
 /* 言語の問題から「抜き取り」の問題を選ぶ(2026-12-19 先生の指示)。
    使い方: node tools/nukitori.js        … 7単元すべての抜き取りを選び直す(何度実行しても同じ結果)
+           node tools/nukitori.js --kotei … 今の要確認・抜き取りを固定する(国語科に渡すとき。下の「固定」)
    決まり:
    - 単元ごとに、「要確認」(youkakunin)でない問題から、1割(少なくとも5問)をくじで選び、nukitori: true を付ける。
    - くじの種は決まった数(SEED と単元の ID から作る)。問題を足したり要確認を変えたりしない限り、毎回同じ問題が選ばれる。
@@ -38,6 +39,40 @@ function howMany(unit, nFree) {
 }
 
 const LINE = /\{ id: '([a-z]+-\d{3})', checked: (?:true|false),( youkakunin: '[^']*',)?( nukitori: true,)?/;
+
+/* 固定(2026-12-19 先生の指示): 国語科に印刷を渡してから返ってくるまでは、抜き取りを選び直さない。
+   node tools/nukitori.js --kotei で、今の要確認・抜き取りの番号を tools/nukitori-kotei.json に書き、固定する。
+   このファイルがあるあいだ、この道具は選び直さずに止まる。固定を解く(ファイルを消す)のは、先生の指示のあとだけ。 */
+const KOTEI = path.join(__dirname, 'nukitori-kotei.json');
+function current() {
+  const r = { youkakunin: [], nukitori: [] };
+  fs.readdirSync(DIR).filter((f) => /^\d\d-[a-z]+\.js$/.test(f)).sort().forEach((f) => {
+    fs.readFileSync(path.join(DIR, f), 'utf8').split('\n').forEach((l) => {
+      const m = l.match(LINE);
+      if (!m) return;
+      if (m[2]) r.youkakunin.push(m[1]);
+      if (m[3]) r.nukitori.push(m[1]);
+    });
+  });
+  return r;
+}
+if (process.argv.includes('--kotei')) {
+  if (fs.existsSync(KOTEI)) { console.log('もう固定しています: ' + KOTEI); process.exit(1); }
+  const c = current();
+  const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  fs.writeFileSync(KOTEI, JSON.stringify({
+    note: '国語科に印刷(review.html?gengo=all&shibori=1)を渡したときの、要確認と抜き取りの問題。返ってくるまでは抜き取りを選び直さない。固定を解く(このファイルを消す)のは先生の指示のあとだけ。',
+    date: day, youkakunin: c.youkakunin, nukitori: c.nukitori
+  }, null, 2) + '\n', 'utf8');
+  console.log('固定しました(' + day + '): 要確認 ' + c.youkakunin.length + '・抜き取り ' + c.nukitori.length + '(番号の数。長文は文章の数)');
+  process.exit(0);
+}
+if (fs.existsSync(KOTEI)) {
+  const k = JSON.parse(fs.readFileSync(KOTEI, 'utf8'));
+  console.log('抜き取りは ' + k.date + ' から固定しています(国語科に渡したもの)。選び直しません。\n' +
+    '固定を解くのは先生の指示のあとだけです(tools/nukitori-kotei.json を消してから実行)。');
+  process.exit(1);
+}
 const out = [];
 fs.readdirSync(DIR).filter((f) => /^\d\d-[a-z]+\.js$/.test(f)).sort().forEach((f) => {
   const unit = f.replace(/^\d\d-|\.js$/g, '');
