@@ -10,9 +10,9 @@
 
 就職試験(SPI)の非言語の練習アプリです。全学年共通。単元を選ぶと、本番と同じ A〜E の5択で1回5問。数値は毎回ランダムに変わります。
 
-- 公開 URL(予定): https://t-immr9.github.io/spi-drill/ (GitHub Pages。パスワードなし)
-- ポータル「数学演習室」(quiz-portal)の「おまけ」からリンクする。入れる1行(案): `{"g": 0, "k": "extra", "tag": "就職試験", "name": "SPI 非言語ドリル", "href": "https://t-immr9.github.io/spi-drill/"}`。**ポータルの作業は quiz-portal の側で、先生の承認のあとに行う。このリポジトリの作業では quiz-portal を変えない。**
-- 3年の「テスト対策」にある spi_15_kakuritu(確率バトル 15日目)とは別のアプリ。spi_15_kakuritu はさわらない。
+- 公開 URL(公開中): https://t-immr9.github.io/spi-drill/ (GitHub Pages。パスワードなし)
+- ポータル「数学演習室」(quiz-portal)の「おまけ」からリンクしている(2026-12-16 から)。今の1行: `{"g": 0, "k": "extra", "top": true, "tag": "就職試験", "name": "SPI非言語ドリル", "desc": "就職試験の非言語13単元。数値が毎回変わる5択", "href": "https://t-immr9.github.io/spi-drill/"}`。**ポータルの作業は quiz-portal の側で、先生の承認のあとに行う。このリポジトリの作業では quiz-portal を変えない。**
+- spi_15_kakuritu(確率バトル 15日目)とは別のアプリ。spi_15_kakuritu は 2026-12-16 に3年の「テスト対策」から外し、このドリルへの案内ページになっている。spi_15_kakuritu はさわらない。
 
 ## 進め方
 1. この CLAUDE.md と `型の一覧.md`(各型の例題・まちがいの選択肢の作り方)を先生が承認する。(2026-12-15 済み)
