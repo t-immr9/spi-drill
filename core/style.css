@@ -220,3 +220,4 @@ u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underlin
 }
 /* 言語の問題番号(右下に小さく。生徒が番号を伝えるため。2026-12-19) */
 .qno { text-align: right; font-size: 11px; color: var(--sub); opacity: .75; margin: 14px 2px 0; letter-spacing: .02em; }
+.ainote { font-size: 11px; line-height: 1.6; color: var(--sub); margin: 6px 2px 0; }

@@ -1,6 +1,6 @@
 /* 言語のテスト: node tests/check-gengo.js
    問題の番号の重なり・選択肢の重なり・正解がちょうど1つ・メモがある・正解の位置が偏らない・
-   1回5問の組み方・最近出した問題を出さない・確認済みだけ出す・記録が非言語と分かれている、を確かめる。 */
+   1回5問の組み方・最近出した問題を出さない・確認の記録があり保留でない問題だけ出す・記録が非言語と分かれている、を確かめる。 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -133,6 +133,8 @@ function checkKeigo(u, f, it, where) {
 
 /* ---- 単元6(文章整序)だけの検査(2026-12-19 先生の承認) ----
    - つながりの表: 先頭・最後・すぐ後ろのマスがすべてあり、× には理由がある。正しい順のつながりは ○。
+   - 形1 の「先頭に来られるか」は、自動で × にせず、1問ずつ判断して書いてある(gengo/06-seijo.js が、書いていないと止まる)。
+   - 並べ方が2通り以上になる問題は、保留(horyu)でなければ失敗にする。
    - すべての並べ方(5つなら120通り、4つなら24通り)を試し、表に合うのは正しい順の1つだけ(gengo.js の tableOrders とは別に数える)。
    - 形2・3: 最初の文に手がかりのことばがない。ほかの文には手がかり(refs)があり、受ける語はすぐ前の文にあり、それ以外の文にない。
    - 正解の理由に、記号(ア〜オ・A〜E)を書かない(記号は毎回付けかえるため)。形2・3 は手がかりのことばを理由に書く。 */
@@ -154,7 +156,7 @@ function allPerms(n) {
     a.splice(i + 1, n - i - 1, ...a.slice(i + 1).reverse());
   }
 }
-const orderStats = { cells: 0, x: 0 };
+const orderStats = { cells: 0, x: 0, hold: [] };
 function checkOrder(u, f, it, where) {
   const P = it.parts, n = f.n, T = it.table;
   if (!Array.isArray(P) || P.length !== n || !P.every(str)) { fail(where, '語句(文)が ' + n + ' つでない'); return; }
@@ -192,7 +194,8 @@ function checkOrder(u, f, it, where) {
   if (!last[n - 1]) fail(where, '正しい順の最後が、最後に来られない(表)');
   for (let i = 0; i + 1 < n; i++) if (!next[i][i + 1]) fail(where, '正しい順の ' + (i + 1) + '→' + (i + 2) + ' が × になっている');
   const fits = allPerms(n).filter((p) => first[p[0]] && last[p[n - 1]] && p.every((x, k) => k === 0 || next[p[k - 1]][x]));
-  if (fits.length !== 1) fail(where, '表に合う並べ方が ' + fits.length + ' 通り: ' + fits.slice(0, 4).map((p) => p.map((x) => x + 1).join('')).join(' '));
+  if (fits.length !== 1 && it.horyu && fits.some((p) => p.every((x, k) => x === k))) orderStats.hold.push(it.id + '(' + fits.length + '通り: ' + fits.map((p) => p.map((x) => x + 1).join('')).join(' ') + ')');   // 2通り以上は保留にする(2026-12-22 先生の指示)
+  else if (fits.length !== 1) fail(where, '表に合う並べ方が ' + fits.length + ' 通り: ' + fits.slice(0, 4).map((p) => p.map((x) => x + 1).join('')).join(' '));
   else if (fits[0].some((x, k) => x !== k)) fail(where, '表に合う並べ方が、正しい順でない');
   // 正解の理由に記号を書かない
   if (/(^|[^ァ-ヶー])[アイウエオ]([^ァ-ヶー]|$)/.test(it.why) || /(^|[^A-Za-z])[A-E]([^A-Za-z]|$)/.test(it.why)) fail(where, '正解の理由に記号(ア〜オ・A〜E)がある(記号は毎回付けかえる)');
@@ -357,7 +360,7 @@ function passageBuilt(u) {
       pos[q.answerIndex]++; built++;
     });
   }
-  const row = { 形: u.no + ' ' + u.name + '(まぜる問い)', 問題数: u.items.length + '文章・' + u.items.length * 5 + '問', 確認済み: u.items.filter((p) => p.checked === true).length + '文章', '目安(秒)': 360 };
+  const row = { 形: u.no + ' ' + u.name + '(まぜる問い)', 問題数: u.items.length + '文章・' + u.items.length * 5 + '問', 生徒に出る: u.items.filter(GG.isOpen).length + '文章', '目安(秒)': 360 };
   pos.forEach((c, i) => {
     row[GG.LETTERS[i]] = pct(c, built);
     if (c / built < 0.15 || c / built > 0.25) fail(where0, '正解が ' + GG.LETTERS[i] + ' に入る割合が 15〜25% でない (' + pct(c, built) + ')');
@@ -365,7 +368,7 @@ function passageBuilt(u) {
   row['並びを変えない問い(いくつ・補う位置)'] = fixedN + '/' + (fixedN + built);
   rows.push(row);
 }
-// 1回 = 1つの文章と5問。最近出した文章は出さない(文章の数の半分まで覚える)。確認済みの文章だけ出す
+// 1回 = 1つの文章と5問。最近出した文章は出さない(文章の数の半分まで覚える)。確認の記録があり、保留でない文章だけ出す
 function passagePlan(u, where) {
   for (let seed = 1; seed <= RUNS; seed++) {
     const plan = GG.planSession(u, SPI.rng(seed), { all: true, recent: [] });
@@ -390,22 +393,32 @@ function passagePlan(u, where) {
   if (bad) fail(where, '最近出した文章を選んだ(' + bad + ' 回)');
   if (SPI.gengoStore.recent(ls, u.id).length !== max) fail(where, '最近出した文章を覚える数が ' + max + ' でない');
   rows.push({ 形: u.no + ' ' + u.name + '(300回続けたとき)', 問題数: u.items.length + '文章', '覚える数': max + '文章', '同じ文章が再び出るまでの最短(回)': minGap });
-  // 確認済みの文章だけ出す
-  const saved = u.items.map((p) => p.checked);
-  u.items.forEach((p) => { p.checked = false; });
-  if (GG.available(u, false).length !== 0 || GG.planSession(u, SPI.rng(1), {}).length !== 0) fail(where, '確認済みが0文章なのに問題が出る');
-  u.items[3].checked = true;
+  // 確認の記録がある文章だけ出す。保留の文章は、記録があっても出さない
+  const saved = clearMarks(u);
+  if (GG.available(u, false).length !== 0 || GG.planSession(u, SPI.rng(1), {}).length !== 0) fail(where, '確認の記録が0文章なのに問題が出る');
+  u.items[3].checked = { ai: '2026-12-22' };
+  u.items[4].checked = { ai: '2026-12-22', tantou: '2026-12-22', kokugo: '2026-12-22' }; u.items[4].horyu = 'テスト';
   for (let seed = 1; seed <= 50; seed++) {
     const plan = GG.planSession(u, SPI.rng(seed), {});
-    if (plan.length !== 5 || plan.some((it) => it.passage !== u.items[3] || it.checked !== true)) fail(where, '未確認の文章が生徒に出る');
+    if (plan.length !== 5 || plan.some((it) => it.passage !== u.items[3])) fail(where, '未確認・保留の文章が生徒に出る');
   }
-  u.items.forEach((p, i) => { p.checked = saved[i]; });
+  restoreMarks(u, saved);
+}
+
+// 確認の記録と保留の印を、いったん全部外す・もどす(テストの中だけ)
+function clearMarks(u) {
+  const s = u.items.map((it) => [it.checked, it.horyu]);
+  u.items.forEach((it) => { it.checked = {}; delete it.horyu; });
+  return s;
+}
+function restoreMarks(u, s) {
+  u.items.forEach((it, i) => { it.checked = s[i][0]; if (s[i][1] === undefined) delete it.horyu; else it.horyu = s[i][1]; });
 }
 
 /* ---- 1. 問題の束(データ)の検査 ---- */
 const allIds = new Set();
 const units = GG.units.filter((u) => u.items.length);
-// 抜き取りの数: 要確認でない問題の1割(少なくとも5問)。長文は1文章=5問として文章の数で数える(tools/nukitori.js と同じ決まり)
+// 抜き取りの数: 要確認でも保留でもない問題の1割(少なくとも5問)。長文は1文章=5問として文章の数で数える(tools/nukitori.js と同じ決まり)
 const nukiRows = [];
 // 固定(tools/nukitori-kotei.json があるとき。国語科に渡してから返ってくるまで): 抜き取りは固定した番号のままか確かめる。
 // 数の決まりは確かめない(固定のあとで要確認が増えても、選び直さないため)。要確認の増減は表に出すだけ。
@@ -421,13 +434,15 @@ if (KOTEI) {
 }
 units.forEach((u) => {
   const per = u.passage ? 5 : 1;
-  const free = u.items.filter((it) => !it.youkakunin).length;
+  const free = u.items.filter((it) => !it.youkakunin && !it.horyu).length;
   const want = Math.min(free, Math.ceil(Math.max(5, Math.ceil(free * per / 10)) / per));
   const got = u.items.filter((it) => it.nukitori).length;
   if (!KOTEI && got !== want) fail('言語 ' + u.no + ' ' + u.name, '抜き取りの数が ' + got + '(決まりでは ' + want + '。node tools/nukitori.js で選び直す)');
-  nukiRows.push({ 単元: u.no + ' ' + u.name, 全問: u.items.length * per, 要確認: u.items.filter((it) => it.youkakunin).length * per, 抜き取り: got * per });
+  nukiRows.push({ 単元: u.no + ' ' + u.name, 全問: u.items.length * per, 要確認: u.items.filter((it) => it.youkakunin).length * per, 抜き取り: got * per, '抜き取り(追加)': u.items.filter((it) => it.tsuika).length * per,
+    AIが確認: u.items.filter((it) => (it.checked || {}).ai).length * per, 担当者が確認: u.items.filter((it) => (it.checked || {}).tantou).length * per,
+    国語科が確認: u.items.filter((it) => (it.checked || {}).kokugo).length * per, 保留: u.items.filter((it) => it.horyu).length * per, 生徒に出る: GG.available(u, false).length * per });
 });
-console.log('\n要確認・抜き取り(2026-12-19)');
+console.log('\n要確認・抜き取り・確認の記録・保留(問の数。長文は1文章=5問)');
 console.table(nukiRows);
 units.forEach((u) => {
   const where0 = '言語 ' + u.no + ' ' + u.name;
@@ -441,12 +456,23 @@ units.forEach((u) => {
     if (allIds.has(it.id)) fail(where, '問題の番号が重なっている');
     allIds.add(it.id);
     // 確認の印
-    if (typeof it.checked !== 'boolean') fail(where, '確認の印(checked: true/false)がない');
+    // 確認の記録は3種類(ai・tantou・kokugo)で、値は付けた日。保留の問題には記録を付けない(2026-12-22)
+    const ck = it.checked;
+    if (!ck || typeof ck !== 'object') fail(where, '確認の記録(checked: {})がない');
+    else Object.keys(ck).forEach((k) => {
+      if (!GG.KAKUNIN.some((x) => x[0] === k)) fail(where, '確認の記録の種類がちがう: ' + k);
+      if (!/^20\d\d-\d\d-\d\d$/.test(ck[k])) fail(where, '確認の記録に付けた日がない: ' + k);
+    });
+    if ('horyu' in it) {
+      if (!str(it.horyu) || it.horyu.length > 120) fail(where, '保留の理由が空か長すぎる(1〜2行)');
+      if (GG.kakuninNames(it).length) fail(where, '保留の問題に確認の記録がある');
+      if (GG.isOpen(it) || GG.available(u, false).indexOf(it) >= 0) fail(where, '保留の問題が生徒に出る');
+    }
+    if ('tsuika' in it && (it.tsuika !== true || it.nukitori || it.horyu)) fail(where, '追加の抜き取り(tsuika)は、固定した抜き取り・保留でない問題に tsuika: true で付ける');
     // 要確認・抜き取りの印(2026-12-19)
     if ('youkakunin' in it && (!str(it.youkakunin) || it.youkakunin.length > 120)) fail(where, '要確認(youkakunin)の気になる点が空か長すぎる(1〜2行)');
     if ('nukitori' in it && it.nukitori !== true) fail(where, '抜き取りの印は nukitori: true だけ');
     if (!KOTEI && it.youkakunin && it.nukitori) fail(where, '要確認の問題が抜き取りになっている');   // 固定のあいだは、抜き取りの問題を直して要確認にしてもよい(抜き取りのまま)
-    if (it.youkakunin && it.checked) fail(where, '要確認の問題が確認済みになっている');
     const f = u.formByNo[it.form];
     if (!f) { fail(where, '形の番号がちがう: ' + it.form); return; }
     formCount[it.form] = (formCount[it.form] || 0) + 1;
@@ -761,7 +787,7 @@ units.forEach((u) => {
       const r = c / built;
       if (r < lo || r > hi) fail(where, '正解が ' + GG.LETTERS[i] + ' に入る割合が ' + (100 * lo) + '〜' + (100 * hi) + '% でない (' + (100 * r).toFixed(1) + '%)');
     });
-    const row = { 形: u.no + '-' + f.form + ' ' + f.name, 問題数: pool.length, 確認済み: pool.filter((it) => it.checked === true).length, '目安(秒)': f.time };
+    const row = { 形: u.no + '-' + f.form + ' ' + f.name, 問題数: pool.length, 生徒に出る: pool.filter(GG.isOpen).length, '目安(秒)': f.time };
     pos.forEach((c, i) => { row[GG.LETTERS[i]] = pct(c, built); });
     if (f.kind === 'order') {
       if (f.mode === 'pos') {
@@ -841,19 +867,37 @@ units.forEach((u) => {
   rows.push({ 形: u.no + ' ' + u.name + '(300回続けたとき)', 問題数: u.items.length, '覚える数': max, '同じ問題が再び出るまでの最短(問)': minGap,
     '新しい問題がなく前の問題を出した': forced + '/' + total });
 
-  // 確認済みだけ出す: 未確認の問題は all でないと出ない。確認済みが0問なら出せない(準備中)
-  const saved = u.items.map((it) => it.checked);
-  u.items.forEach((it) => { it.checked = false; });
-  if (GG.available(u, false).length !== 0 || GG.planSession(u, SPI.rng(1), {}).length !== 0) fail(where, '確認済みが0問なのに問題が出る');
-  if (GG.available(u, true).length !== u.items.length) fail(where, '?all=1 で未確認の問題が出ない');
+  // 確認の記録がある問題だけ出す: 未確認・保留の問題は all でないと出ない。出せる問題が0問なら「準備中」
+  const saved = clearMarks(u);
+  if (GG.available(u, false).length !== 0 || GG.planSession(u, SPI.rng(1), {}).length !== 0) fail(where, '確認の記録が0問なのに問題が出る');
+  if (GG.available(u, true).length !== u.items.length) fail(where, '?all=1 で未確認・保留の問題が出ない');
   const three = [u.items[0], u.items[40], u.items[70]].filter(Boolean);
-  three.forEach((it) => { it.checked = true; });
+  three.forEach((it, i) => { it.checked = {}; it.checked[GG.KAKUNIN[i % 3][0]] = '2026-12-22'; });   // どの種類の記録でも出る
+  u.items[1].checked = { ai: '2026-12-22', tantou: '2026-12-22', kokugo: '2026-12-22' }; u.items[1].horyu = 'テスト';   // 保留は記録があっても出ない
   for (let seed = 1; seed <= 50; seed++) {
     const plan = GG.planSession(u, SPI.rng(seed), {});
-    if (plan.length !== three.length) fail(where, '確認済みが ' + three.length + '問のとき、出る問題の数がちがう');
-    if (plan.some((it) => it.checked !== true)) fail(where, '未確認の問題が生徒に出る');
+    if (plan.length !== three.length) fail(where, '確認の記録が ' + three.length + '問のとき、出る問題の数がちがう');
+    if (plan.some((it) => three.indexOf(it) < 0)) fail(where, '未確認・保留の問題が生徒に出る');
   }
-  u.items.forEach((it, i) => { it.checked = saved[i]; });
+  restoreMarks(u, saved);
+});
+
+/* ---- 3b. 今の記録のまま、生徒の画面と同じ条件(all なし)で RUNS 回ずつ出す: 保留・未確認の問題が、ふつうの問題にもおかわりにも出ない ---- */
+units.forEach((u) => {
+  const where = '言語 ' + u.no + ' ' + u.name + ' 生徒の画面';
+  if (!GG.available(u, false).length) return;   // 準備中
+  const ls = memStorage(), rng = SPI.rng(20261222), max = GG.recentMax(u, false);
+  const closed = new Set(u.items.filter((it) => it.horyu || !GG.kakuninNames(it).length).map((it) => it.id));
+  for (let s = 0; s < RUNS; s++) {
+    const plan = GG.planSession(u, rng, { recent: SPI.gengoStore.recent(ls, u.id) });
+    if (plan.length !== Math.min(5, GG.available(u, false).length * (u.passage ? 5 : 1))) fail(where, '1回の問題の数がちがう: ' + plan.length);
+    const got = u.passage ? plan.map((it) => it.passage) : plan.slice();
+    if (!u.passage) {
+      const used = plan.map((it) => it.id);
+      plan.forEach((it) => { const o = GG.pickOkawari(u, it, used, SPI.gengoStore.recent(ls, u.id), rng, false); if (o) { used.push(o.id); got.push(o); } });
+    }
+    got.forEach((it) => { if (closed.has(it.id)) fail(where, '保留・未確認の問題が出た: ' + it.id); SPI.gengoStore.seen(ls, u.id, it.id, max); });
+  }
 });
 
 /* ---- 4. 記録(非言語と分ける) ---- */
@@ -897,6 +941,7 @@ units.forEach((u) => {
 /* ---- 結果 ---- */
 console.log('言語(種 1〜' + RUNS + ')');
 console.table(rows);
+console.log('言語 6 並べ方が2通り以上なので保留: ' + (orderStats.hold.join(' / ') || 'なし'));
 console.log('言語 7 長文の読み取り: 文章ごとの字数と問いの種類');
 console.table(passStat.rows);
 if (fails) {

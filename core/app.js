@@ -1,6 +1,6 @@
 /* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/(非言語)、gengo.js と gengo/(言語)。記録は store.js。
    はじめの画面で「非言語」「言語」を切りかえる(言語は index.html#gengo)。
-   index.html?all=1 は先生用: 言語の未確認の問題も出す(2026-12-18)。 */
+   index.html?all=1 は先生用: 言語の未確認・保留の問題も出す(2026-12-18)。 */
 (function () {
   var SPI = window.SPI;
   var GG = SPI.gengo;
@@ -61,7 +61,7 @@
 
   function gengoList() {
     var rec = SPI.gengoStore.load(LS);
-    var h = ALL ? '<p class="note teacher">先生用の表示です(?all=1)。まだ確認していない問題も出します。</p>' : '';
+    var h = ALL ? '<p class="note teacher">先生用の表示です(?all=1)。未確認・保留の問題も出します(問題の右上に印)。</p>' : '';
     h += '<p class="note">単元を選んでください。言語は、1問を短い時間で解くのが本番のこつです。</p><ul class="units">';
     GG.units.forEach(function (u) {
       var n = GG.available(u, ALL).length;
@@ -75,7 +75,7 @@
         '<span><span class="nm">' + u.name + '</span><br><span class="ty">' + u.forms.map(function (f) { return f.name; }).join('・') + '</span></span>' +
         '<span class="rec">' + recText(rec.units[u.id]) + '</span></button></li>';
     });
-    return h + '</ul>';
+    return h + '</ul>' + aiNote();
   }
 
   /* ---- 1回(5問)を始める ---- */
@@ -123,7 +123,7 @@
       '<div class="psg-b" id="psgb">' + GG.passageHtml(S.passage, { now: q.target, basis: q.basis }) + '</div>' +
       '<button class="btn psg-go" data-act="psg-close">問いへ進む(5問)</button></section>' +
       '<div class="qa"><div class="meta"><span class="tag">' + q.name + '</span>' +
-      (ALL ? '<span class="qid">' + q.id + (q.item.checked ? '' : ' 未確認') + '</span>' : '') + '</div>' +
+      (ALL ? '<span class="qid">' + q.id + mitei(q.item) + '</span>' : '') + '</div>' +
       '<div class="timer" id="timer"><div class="bar"><i id="tbar"></i></div>' +
       '<div class="tl"><span id="tel">0秒</span><span class="msg" id="tmsg">目安 6分(文章と5問)</span></div></div>' +
       '<button class="psg-open" data-act="psg-open">文章を見る' + (q.target.length ? '(聞いている所に色)' : '') + '</button>' +
@@ -157,7 +157,11 @@
   }
 
   // 言語の問題番号を右下に小さく出す(生徒が「おかしい」と思ったときに番号を伝えてもらうため。2026-12-19 先生の指示)
-  function qno(q) { return '<p class="qno">' + q.id + '</p>'; }
+  function qno(q) { return '<p class="qno">' + q.id + '</p>' + aiNote(); }
+  // 言語の画面(単元の一覧・問題)に小さく出す1文(2026-12-22 先生の指示)
+  function aiNote() { return '<p class="ainote">この問題はAIで作成・点検しています。おかしいと思ったら先生に知らせてください。</p>'; }
+  // 先生用(?all=1): 生徒に出ない問題に「保留」「未確認」を付ける
+  function mitei(item) { return GG.isOpen(item) ? '' : ' ' + GG.stateText(item); }
 
   function showQuestion(isOkawari, item) {
     stopTimer();
@@ -177,7 +181,7 @@
       '<div class="ttl">' + (S.gengo ? '言語 ' : '') + S.unit.no + ' ' + S.unit.name + '</div><div class="cnt">' + (S.i + 1) + ' / ' + S.plan.length + '</div></header>' +
       '<div class="wrap">' +
       '<div class="meta"><span class="tag">' + q.name + '</span>' + (isOkawari ? '<span class="okw">おかわり</span>' : '') +
-      (S.gengo && ALL ? '<span class="qid">' + q.id + (q.item.checked ? '' : ' 未確認') + '</span>' : '') + '</div>' +
+      (S.gengo && ALL ? '<span class="qid">' + q.id + mitei(q.item) + '</span>' : '') + '</div>' +
       '<div class="timer" id="timer"><div class="bar"><i id="tbar"></i></div>' +
       '<div class="tl"><span id="tel">0秒</span><span class="msg" id="tmsg">目安 ' + q.time + '秒</span></div></div>' +
       '<p class="qtext' + (S.gengo ? ' gq' : '') + '">' + q.text + '</p><ol class="choices' + (q.wide ? ' six' : '') + '">';

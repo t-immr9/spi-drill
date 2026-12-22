@@ -177,6 +177,8 @@
     .gv .yk { border: 2.5px solid #000; border-radius: 0; background: #fff; padding: 1mm 2mm; margin: 1mm 0; font-size: 9.5pt; font-weight: 700; }
     .gv .yk b { color: #000; }
   }
+/* 抜き取りの一覧の表(?gengo=nukitori) */
+.nk-t { border-collapse: collapse; margin: 8px 0 20px; } .nk-t th, .nk-t td { border: 1px solid var(--sub); padding: 5px 12px; text-align: left; } .nk-t a { color: inherit; }
 </style>
 </head>
 <body>
@@ -215,14 +217,14 @@
 <script>
 /* 言語の確認(review.html?gengo=douigo)。問題・正解・正解の理由・ほかの選択肢がちがう理由を、1問ずつ並べる。
    選択肢は束に書いた順(正解を先頭)に出す。生徒の画面では毎回まぜる。
-   &mikakunin=1 で未確認の問題だけ。「印刷」で A4 縦(問題番号・□OK □直す・メモ欄つき)。 */
+   &mikakunin=1 で生徒に出していない問題(未確認・保留)だけ。?gengo=nukitori は、抜き取りの問題(固定した分と、追加した分)の一覧(2026-12-22)。「印刷」で A4 縦(問題番号・□OK □直す・メモ欄つき)。 */
 (function () {
   var qs = new URLSearchParams(location.search);
   var GG = SPI.gengo, e = GG.esc;
   // どのページにも、言語の確認へのリンクを出す
   var links = '<p class="glinks noprint">言語の確認: ' + GG.units.filter(function (u) { return u.items.length; }).map(function (u) {
     return '<a href="?gengo=' + u.id + '">' + u.no + ' ' + u.name + '</a>';
-  }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a><a href="?gengo=all&shibori=1">要確認と抜き取りだけ(国語科へ)</a>' +
+  }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a><a href="?gengo=all&shibori=1">要確認と抜き取りだけ(国語科へ)</a><a href="?gengo=nukitori">抜き取りの一覧(担当者用)</a>' +
     (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
   document.querySelector('#app .wrap').insertAdjacentHTML('afterbegin', links);
 
@@ -235,10 +237,11 @@
   /* &shibori=1: 「要確認」(youkakunin)と「抜き取り」(nukitori)の問題だけ(2026-12-19)。全問は AI が確かめ済みで、国語科にはこの2つだけをお願いする */
   var shibori = !only && qs.get('shibori') === '1';
   var QM = only ? '&mikakunin=1' : shibori ? '&shibori=1' : '';   // 今の絞り方(リンクに付ける)
-  function picked(it) { return shibori ? !!(it.youkakunin || it.nukitori) : !only || it.checked !== true; }
-  var MODE_NAME = only ? '(未確認の問題だけ)' : shibori ? '(要確認と抜き取りの問題だけ)' : '';
+  var nuki = gid === 'nukitori';   // 担当者が見る一覧: 固定した抜き取り(nukitori)と、追加した抜き取り(tsuika)
+  function picked(it) { return nuki ? !!(it.nukitori || it.tsuika) : shibori ? !!(it.youkakunin || it.nukitori) : !only || !GG.isOpen(it); }
+  var MODE_NAME = nuki ? '(抜き取り)' : only ? '(未確認・保留の問題だけ)' : shibori ? '(要確認と抜き取りの問題だけ)' : '';
   function modeLinks(id) {   // 絞り方を切りかえるリンク(今のもの以外)
-    return [['', '全部の問題'], ['&shibori=1', '要確認と抜き取りだけ'], ['&mikakunin=1', '未確認の問題だけ']].filter(function (m) { return m[0] !== QM; })
+    return [['', '全部の問題'], ['&shibori=1', '要確認と抜き取りだけ'], ['&mikakunin=1', '未確認・保留の問題だけ']].filter(function (m) { return m[0] !== QM; })
       .map(function (m) { return '<a href="?gengo=' + id + m[0] + '">' + m[1] + '</a>'; }).join('');
   }
   var day = new Date();
@@ -256,7 +259,7 @@
     return rel === '同意' ? '同じ意味' : rel === '反意' ? '反対の意味' : (rel || '');
   }
   function mark(label) { return label ? '<b>【' + e(label) + '】</b>' : ''; }
-  /* 単元6(文章整序): 正しい順・できあがった文・つながりの表。× のマスと理由を目立たせる(国語の先生には × の判断を中心に見てもらう) */
+  /* 単元6(文章整序): 正しい順・できあがった文・つながりの表。× のマスと理由を目立たせる(確認する人には × の判断を中心に見てもらう) */
   var NUM = ['①', '②', '③', '④', '⑤'];
   /* 単元7(長文の読み取り): 文章・問い5つ・正解とほかの選択肢のメモ・根拠の文。組み合わせの問いは、空所ごとの語の ○/× の表(× を目立たせる) */
   function passageView(p) {
@@ -335,10 +338,12 @@
   function unitHtml(unit, tools) {
   u = unit;
   var items = u.items.filter(picked);
-  var nOk = u.items.filter(function (it) { return it.checked === true; }).length;
+  // 確認の記録ごとの数(1問に2つ以上の記録が付くこともある)
+  var kk = GG.KAKUNIN.map(function (k) { return k[1] + ' ' + u.items.filter(function (it) { return it.checked[k[0]]; }).length; }).join(' ・ ');
+  var nHr = u.items.filter(function (it) { return it.horyu; }).length, nMi = u.items.filter(function (it) { return !it.horyu && !GG.isOpen(it); }).length;
   var nYk = u.items.filter(function (it) { return it.youkakunin; }).length, nNk = u.items.filter(function (it) { return it.nukitori; }).length;
   var h = '<h2>言語 ' + u.no + ' ' + u.name + MODE_NAME + '</h2>' +
-    '<p class="note">全 ' + u.items.length + (u.passage ? ' 文章(' + u.items.length * 5 + '問)' : ' 問') + '(確認済み ' + nOk + ' ・ 未確認 ' + (u.items.length - nOk) + ' ・ 要確認 ' + nYk + ' ・ 抜き取り ' + nNk + ')。' +
+    '<p class="note">全 ' + u.items.length + (u.passage ? ' 文章(' + u.items.length * 5 + '問)' : ' 問') + '(' + kk + ' ・ 未確認 ' + nMi + ' ・ 保留 ' + nHr + ' ・ 要確認 ' + nYk + ' ・ 抜き取り ' + nNk + ')。' +
     (shibori ? '「要確認」は、AI の確認で気になる点があった' + (u.passage ? '文章' : '問題') + 'です(四角の中が気になる点)。「抜き取り」は、ほかの' + (u.passage ? '文章' : '問題') + 'からくじで選んだものです。' : '') +
     u.forms.map(function (f) { return '形' + f.form + ' ' + f.name + ' ' + u.items.filter(function (it) { return it.form === f.form; }).length + '問'; }).join(' / ') + '</p>' +
     '<p class="note noprint">選択肢は「正解 → ほか」の順に並べています(生徒の画面では毎回まぜます)。形3 のア・イ・ウの順も、生徒の画面では毎回まぜます。' +
@@ -351,7 +356,7 @@
     (u.items.some(function (it) { return it.type; }) && !u.groups ?'【近い語】は、正解と意味の近い選択肢です(説明のどこが当てはまらないかをメモに書いています)。「入れず」は、説明がそのまま当てはまるなどの理由で、選択肢に入れなかった語です。' : '') + '</p>' +
     (tools ? '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button>' +
     modeLinks(u.id) + '</div>' : '') +
-    '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 国語の先生 確認用 ・ 印刷 ' + today +
+    '<p class="ponly">SPI 言語 ' + u.no + ' ' + u.name + ' ・ 確認用 ・ 印刷 ' + today +
     '<br>各問の「□ OK」か「□ 直す」に印を付け、直すところは赤で書きこんでください。網かけの行が正解です。' +
     (shibori ? '<br>「要確認」の' + (u.passage ? '文章' : '問題') + 'は、四角で囲んだ「気になる点」を中心に見てください。「抜き取り」の' + (u.passage ? '文章' : '問題') + 'は、ふつうに見てください。' : '') + '</p>';
   items.forEach(function (it) {
@@ -359,8 +364,9 @@
     var num = it.id.replace(/^.*-/, '');
     h += '<div class="gv' + (u.passage ? ' pg' : '') + '"><div class="hd"><span class="num">No.' + num + '</span><span>' + it.id + '</span><span>形' + it.form + ' ' + f.name + '</span>' +
       '<span>' + (u.passage ? e(it.topic || '') : relText(it.rel, it)) + '</span><span>目安 ' + (u.passage ? '6分(文章と5問)' : f.time + '秒') + '</span>' +
-      '<span class="st' + (it.checked === true ? '' : ' no') + '">' + (it.checked === true ? '確認済み' : '未確認') + '</span>' +
-      (it.youkakunin ? '<span class="tg yk-t">要確認</span>' : it.nukitori ? '<span class="tg">抜き取り</span>' : '') + '</div>' +
+      '<span class="st' + (GG.isOpen(it) ? '' : ' no') + '">' + GG.stateText(it) + '</span>' +
+      (it.youkakunin ? '<span class="tg yk-t">要確認</span>' : it.nukitori ? '<span class="tg">抜き取り</span>' : it.tsuika ? '<span class="tg">抜き取り(追加)</span>' : '') + '</div>' +
+      (it.horyu ? '<p class="yk"><b>保留の理由</b> ' + e(it.horyu) + '</p>' : '') +
       (it.youkakunin ? '<p class="yk"><b>気になる点</b> ' + e(it.youkakunin) + '</p>' : '') +
       (f.kind === 'order' || f.kind === 'passage' ? '' : '<p class="qtext gq">' + f.text(it, it.pairs) + '</p>');
     if (f.kind === 'passage') {
@@ -390,12 +396,31 @@
   return h;
   }
 
+  if (nuki) { out.innerHTML = nukitoriHtml(); document.title = 'SPI 言語 抜き取りの一覧'; return; }
   if (gid !== 'hyoushi' && gid !== 'all') {   // 1単元の確認用ページ
     var u0 = GG.unitById[gid];
     document.title = 'SPI 言語 ' + (u0 ? u0.name : '') + '(確認用)';
     if (!u0 || !u0.items.length) { out.innerHTML = '<p>この単元の問題はまだありません。</p>'; return; }
     out.innerHTML = unitHtml(u0, true);
     return;
+  }
+
+  /* 抜き取りの一覧(2026-12-22 先生の指示)。答えと解説つき。固定した分は変えず、少ない単元だけ追加した分(tsuika)を足して見せる */
+  function nukitoriHtml() {
+    var us = GG.units.filter(function (un) { return un.items.some(picked); });
+    var n = function (un, k) { return un.items.filter(function (it) { return it[k]; }).length * (un.passage ? 5 : 1); };
+    var t = [0, 0, 0];
+    var h = '<div class="tool noprint"><button class="pr" onclick="window.print()">印刷(A4 縦)</button></div><h2>言語 抜き取りの一覧</h2>' +
+      '<p class="note">「固定」は 2026-12-19 に選んで固定した問題、「追加」は 2026-12-22 に足した問題です。長文の読み取りは1文章を5問と数えています。' +
+      '見終わった問題の番号を Claude に伝えると、「担当者が確認」の記録を付けます(例: nigo 3, 6 / choubun 6)。</p>' +
+      '<table class="nk-t"><thead><tr><th>単元</th><th>固定</th><th>追加</th><th>合計</th><th>担当者が確認</th></tr></thead><tbody>';
+    us.forEach(function (un) {
+      var a = n(un, 'nukitori'), b = n(un, 'tsuika'), c = un.items.filter(function (it) { return picked(it) && it.checked.tantou; }).length * (un.passage ? 5 : 1);
+      t[0] += a; t[1] += b; t[2] += c;
+      h += '<tr><td><b>' + un.no + '</b> <a href="#nk-' + un.id + '">' + un.name + '</a></td><td>' + a + '問</td><td>' + (b ? b + '問' : '―') + '</td><td>' + (a + b) + '問</td><td>' + c + '問</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>合計</td><td>' + t[0] + '問</td><td>' + t[1] + '問</td><td>' + (t[0] + t[1]) + '問</td><td>' + t[2] + '問</td></tr></tfoot></table>';
+    return h + us.map(function (un) { return '<div class="gunit" id="nk-' + un.id + '">' + unitHtml(un, false) + '</div>'; }).join('');
   }
 
   /* ===== 表紙と一覧(2026-12-19)。?gengo=hyoushi は表紙と一覧だけ、?gengo=all は表紙・一覧・全単元をまとめて。
@@ -507,7 +532,7 @@
     var at = 2 + listPages;   // まとめて印刷したときの通しページ(表紙 1、一覧のあと)
     var h = '<section class="ichiran"><h2 class="cv-h2">一覧' + MODE_NAME + '</h2>' +
       '<p class="cv-n">問題数・ページ数・問題番号は、印刷した日(' + today + ')のデータから自動で数えています。ページ数は単元ごとに分けて印刷したときの枚数で、( )は 7単元をまとめて印刷したときの通しページです。' +
-      '各ページの「No.」が問題番号の下3けたです。' + (shibori ? '「全問」は単元の問題の数(AI が確認済み)、「要確認」「抜き取り」が今回見ていただく問題です。長文の読み取りは1文章に5問です。' : '') + '</p>' +
+      '各ページの「No.」が問題番号の下3けたです。' + (shibori ? '「全問」は単元の問題の数(AI が確かめたもの。保留もふくむ)、「要確認」「抜き取り」が今回見ていただく問題です。長文の読み取りは1文章に5問です。' : '') + '</p>' +
       '<table class="cv-t"><thead><tr><th class="c-u">単元</th>' +
       (shibori ? '<th class="c-q">全問</th><th class="c-q">要確認</th><th class="c-q">抜き<br>取り</th>' : '<th class="c-q">問題数</th>') +
       '<th class="c-p">印刷の<br>ページ数</th><th class="c-r">問題番号' + (shibori ? '' : 'の範囲') + '</th><th>とくに見ていただきたい点</th><th class="c-w">確認者</th><th class="c-d">確認日</th><th class="c-s">済</th></tr></thead><tbody>';
@@ -564,7 +589,7 @@
       '<div class="cv-how"><b>印刷のしかた</b>(依頼する先生用。Chrome・Edge で開き「印刷」。用紙 A4・縦、「ヘッダーとフッター」を外し、「背景のグラフィック」を入れる)<br>' +
       '・7単元をまとめて: review.html?gengo=all' + q + ' を印刷(表紙・一覧・7単元の順に、全 ' + (1 + lp + sumP) + ' ページ。単元ごとに新しいページから始まります)。<br>' +
       '・単元ごとに分けて: review.html?gengo=hyoushi' + q + ' で表紙と一覧(' + (1 + lp) + ' ページ)を印刷し、続けて各単元の review.html?gengo=douigo' + q + ' など(一覧の単元の順)を1つずつ印刷。<br>' +
-      '・末尾が &amp;shibori=1 なら要確認と抜き取りだけ、&amp;mikakunin=1 なら未確認だけ、何も付けなければ全部の問題(文法・敬語を全部見ていただくとき)。</div>' +
+      '・末尾が &amp;shibori=1 なら要確認と抜き取りだけ、&amp;mikakunin=1 なら未確認・保留だけ、何も付けなければ全部の問題(文法・敬語を全部見ていただくとき)。</div>' +
       '</section>';
   }
 

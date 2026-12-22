@@ -1,6 +1,6 @@
 /* 言語分野の仕組み(2026-12-18)。
    数値を変える非言語(engine.js)とちがい、単元ごとに自作の「問題の束」(gengo/*.js)を持ち、そこからくじで出す。
-   - 生徒には確認済み(checked: true)の問題だけ出す。index.html?all=1(先生用)では未確認も出す。
+   - 生徒には、確認の記録(checked)が1つ以上あり、保留(horyu)でない問題だけ出す。index.html?all=1(先生用)では未確認・保留も出す。
    - 1回5問。その単元の形をすべて1問以上、残りはランダムな形。形の番号順に出す。
    - 最近出した問題(単元ごとに、出せる問題の数の半分まで)は出さない。
    - 選択肢の並びは毎回まぜ、正解の位置はくじで決める。ア・イ・ウの組み合わせの形は、ア・イ・ウの順をまぜる。
@@ -42,7 +42,6 @@
       u.items.forEach(function (p) {
         p.qItems = p.qs.map(function (q, i) {
           var qi = { id: p.id + '-' + (i + 1), unit: u.id, form: p.form, no: i + 1, passage: p, q: q };
-          Object.defineProperty(qi, 'checked', { get: function () { return p.checked; }, enumerable: true });
           return qi;
         });
       });
@@ -57,9 +56,29 @@
     return String(html).replace(/〔([^〔〕]*)〕/g, '<u class="gu">$1</u>');
   };
 
+  /* ---- 確認の記録(2026-12-22 先生の指示で3種類に分けた) ----
+     checked: { ai: '日付', tantou: '日付', kokugo: '日付' } … だれが確かめたか。ないものは書かない({} は、まだだれも確かめていない)
+     horyu: '理由' … 保留。確認の記録があっても、生徒には出さない
+     印は tools/kakunin.js で付ける。長文(単元7)は文章ごと。 */
+  GG.KAKUNIN = [['ai', 'AIが確認'], ['tantou', '担当者が確認'], ['kokugo', '国語科が確認']];
+  GG.kakuninNames = function (it) {
+    var c = (it.passage || it).checked || {};
+    return GG.KAKUNIN.filter(function (k) { return c[k[0]]; }).map(function (k) { return k[1]; });
+  };
+  // 生徒に出してよい問題か
+  GG.isOpen = function (it) {
+    it = it.passage || it;
+    return !it.horyu && GG.kakuninNames(it).length > 0;
+  };
+  // 先生用の表示(保留 / 未確認 / AIが確認・担当者が確認)
+  GG.stateText = function (it) {
+    if ((it.passage || it).horyu) return '保留';
+    return GG.kakuninNames(it).join('・') || '未確認';
+  };
+
   /* ---- 出せる問題 ---- */
   GG.available = function (u, all) {
-    return u.items.filter(function (it) { return all || it.checked === true; });
+    return u.items.filter(function (it) { return all || GG.isOpen(it); });
   };
   // 最近出した問題を覚える数(出せる問題の数の半分)
   GG.recentMax = function (u, all) { return Math.floor(GG.available(u, all).length / 2); };
