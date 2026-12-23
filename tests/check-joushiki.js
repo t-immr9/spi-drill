@@ -37,8 +37,17 @@ const EXPECT = {
   nihonshi: {
     forms: { 1: 32, 2: 10, 3: 8 },
     themes: { '縄文〜平安': 13, '鎌倉〜戦国': 10, 江戸: 11, '明治〜昭和前期': 10, 戦後: 6 }
+  },
+  sekaishi: {
+    forms: { 1: 32, 2: 10, 3: 8 },
+    themes: { 古代: 12, '中世・アジアの王朝': 9, 'ルネサンス〜市民革命': 12, '産業革命〜19世紀': 8, '第一次世界大戦〜冷戦': 9 }
+  },
+  seiji: {
+    forms: { 1: 38, 2: 9, 4: 3 },
+    themes: { 日本国憲法と基本的人権: 14, 国会: 12, 内閣: 8, 裁判所: 9, 選挙と地方自治: 7 }
   }
 };
+const yearText = (y) => (y < 0 ? '紀元前' + -y : y) + '年';   // 紀元前の年は、nen に負の数で書く
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
@@ -112,6 +121,13 @@ JS.units.forEach((u) => {
       if (!str(it.asOf)) fail(w, '首都の問題に、いつの情報かがない');
       if (it.until) fail(w, '首都の問題には期限を付けない(2026-12-23 先生の指示)');
     }
+    // 政治(2026-12-23 先生の指示): 立候補できる年齢には期限を付ける。衆議院の定数・選挙区と比例の人数・ブロック数は、問題文・選択肢・理由に書かない
+    if (u.id === 'seiji') {
+      const mieru = [it.q, it.why].concat(labels).join('\n');
+      if (/立候補/.test(it.q) && it.until !== '2027-12-31') fail(w, '立候補できる年齢の問題の期限が 2027-12-31 でない');
+      if (/定数|小選挙区|比例|ブロック|465|289|176/.test(mieru)) fail(w, '議員定数・小選挙区・比例代表のことが書いてある');
+      if (/自民|立憲民主|公明|維新|共産党|国民民主|れいわ|参政党/.test(mieru)) fail(w, '政党の名前が書いてある');
+    }
     // 図
     if (u.formByNo[it.form].name === '図を見て答える' && !it.fig) fail(w, '図がない');
     if (it.fig) {
@@ -129,7 +145,7 @@ JS.units.forEach((u) => {
       const y = Object.values(nen).sort((a, b) => a - b);
       if (y.length !== 3 || y.some((v, i) => i && v - y[i - 1] < 15)) fail(w, '年が近すぎる');
       kotoba.forEach((k) => {
-        if (!it.why.includes(k + '(' + nen[k] + '年)')) fail(w, '理由に年がない: ' + k);
+        if (!it.why.includes(k + '(' + yearText(nen[k]) + ')')) fail(w, '理由に年がない: ' + k);
         if (!it.q.includes('「' + k + '」')) fail(w, '問題文にできごとがない: ' + k);
       });
       if (kotoba.map((k) => [it.q.indexOf('「' + k + '」'), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(' → ') === it.ans) fail(w, '問題文のならびが、そのまま正解になっている');
@@ -167,7 +183,9 @@ JS.units.forEach((u) => {
    読んで、答えのもれにならないと確かめたものだけ、下の MORE_OK に理由つきで書く(「正解の問題 < 言葉が出てくる問題」)。 */
 const MORE_OK = {
   'chiri-001 < chiri-020': '「赤道に近い」とあるだけで、緯度0度の線の名前だとは書いていない(はじめの20問。先生の確認ずみ)',
-  'chiri-049 < chiri-005': 'シドニーが首都でないと書いてあるだけで、気候や南半球のことは書いていない'
+  'chiri-049 < chiri-005': 'シドニーが首都でないと書いてあるだけで、気候や南半球のことは書いていない',
+  'seiji-019 < seiji-021': '常会の会期を聞くだけで、毎年1月に召集されることは書いていない',
+  'seiji-029 < seiji-028': '内閣総理大臣のことで、国務大臣の過半数のことは書いていない'
 };
 (function () {
   const used = {};
