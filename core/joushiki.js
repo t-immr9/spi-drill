@@ -21,6 +21,8 @@
   JS.FILES = [
     'joushiki/kokugo/yomi.js',
     'joushiki/kokugo/kaki.js',
+    'joushiki/kokugo/jukugo.js',
+    'joushiki/kokugo/kotowaza.js',
     'joushiki/shakai/chiri.js',
     'joushiki/shakai/nihonshi.js',
     'joushiki/shakai/sekaishi.js',
@@ -96,9 +98,10 @@
     return out.concat(rng.shuffle(rest));
   };
 
-  // 問題文の HTML。形に問いの文(ask)があるとき(国語)は、「問いの文」と「例文」の2行にし、例文の〔 〕を下線にする
+  // 問題文の HTML。形に問いの文(ask)があるとき(国語)は、「問いの文」と「例文」の2行にし、例文の〔 〕を下線にする。
+  // 1問だけ問いの文がちがうときは、その問題の ask を使う(2026-12-24 熟語・四字熟語で足した)
   JS.textHtml = function (u, item) {
-    var ask = u.formByNo[item.form].ask;
+    var ask = item.ask || u.formByNo[item.form].ask;
     return ask ? '<span class="gi">' + GG.esc(ask) + '</span><span class="gx">' + GG.mark(GG.esc(item.q)) + '</span>' : GG.esc(item.q);
   };
 

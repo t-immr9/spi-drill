@@ -41,6 +41,14 @@ const EXPECT = {
     forms: { 1: 20, 2: 20, 3: 20 },
     themes: { 仕事と会社: 26, 学校とくらし: 21, ニュースと社会: 13 }
   },
+  jukugo: {
+    forms: { 1: 15, 2: 25, 3: 20 },
+    themes: { 仕事と会社: 22, 学校とくらし: 21, ニュースと社会: 17 }
+  },
+  kotowaza: {
+    forms: { 1: 12, 2: 15, 3: 43 },
+    themes: { 仕事と会社: 27, 学校とくらし: 31, ニュースと社会: 12 }
+  },
   chiri: {
     forms: { 1: 34, 2: 7, 3: 8, 4: 11 },
     themes: { 緯度と経度: 3, 時差: 4, 縮尺: 4, 等高線と地図記号: 8, 六大陸と三大洋: 4, 世界の国と首都: 11, 世界の自然と国土: 6, 世界の気候: 5, 日本の国土と地形: 5, 日本の端の島: 1, '日本の地形・気候・海流': 6, 工業地域: 3 }
@@ -63,6 +71,10 @@ const EXPECT = {
   }
 };
 const KUMI = ['音+音', '訓+訓', '音+訓', '訓+音'];   // 漢字の読み 形3 の選択肢
+const KUMITATE = ['似た意味の字を重ねる', '反対の意味の字を重ねる', '上の字が下の字を説明する', '下の字が「〜を」「〜に」にあたる'];   // 熟語・四字熟語 形1 の選択肢
+// 熟語・ことわざの単元: 例文の下線の中の□に、言葉を入れた形
+const sen1 = (it) => (it.q.match(/〔([^〔〕]+)〕/) || ['', ''])[1];
+const umeru = (it, s) => sen1(it).split(/□□□□|□/).join(s);
 const yearText = (y) => (y < 0 ? '紀元前' + -y : y) + '年';   // 紀元前の年は、nen に負の数で書く
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
@@ -109,7 +121,8 @@ JS.units.forEach((u) => {
     if (!u.formByNo[it.form]) fail(w, '形の番号がちがう');
     if (![it.q, it.ans, it.why, it.theme].every(str)) fail(w, '問題文・正解・理由・範囲のどれかがない');
     if (BAD.test([it.q, it.ans, it.why, it.fig || ''].join())) fail(w, 'NaN・undefined などがある');
-    if (it.why.length > 72) fail(w, '理由が長い(' + it.why.length + '字。スマホで2〜3行まで)');
+    // 熟語・ことわざは、意味・もとの話・使い方を書くので、90字まで(2026-12-24)
+    if (it.why.length > (it.go ? 90 : 72)) fail(w, '理由が長い(' + it.why.length + '字。スマホで2〜3行まで)');
     const key = it.q + (it.fig || '');
     if (qs[key]) fail(w, '同じ問題がある: ' + qs[key]);
     qs[key] = it.id;
@@ -121,7 +134,7 @@ JS.units.forEach((u) => {
     labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
     // 理由に正解の言葉がある(別の呼び名のかっこは、取って比べる)
     it.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
-      if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
+      if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.q.includes('□') && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
     });
     // 出典
     if (!Array.isArray(it.src) || !it.src.length || !it.src.every((s) => str(s[0]) && /^https?:\/\//.test(s[1]) && str(s[2]))) fail(w, '出典(名前・URL・確かめた内容)がない');
@@ -172,6 +185,22 @@ JS.units.forEach((u) => {
           if (it.form === 2 && !it.ans.endsWith(naka.replace(/^[^ぁ-ん]+/, ''))) fail(w, '読みが送りがなと合わない');
           if (!it.why.startsWith(naka + '(' + it.ans + ')')) fail(w, '理由が「言葉(読み)」で始まっていない');
         }
+      } else if (u.id === 'jukugo' || u.id === 'kotowaza') {
+        // 熟語・ことわざ: 理由は、聞いている言葉(go)で始まる。穴に正解を入れると、その言葉になる
+        if (!str(it.go) || !it.why.startsWith(it.go)) fail(w, '理由が、聞いている言葉で始まっていない');
+        if (!/例:/.test(it.why)) fail(w, '理由に、短い使い方(例:)がない');
+        if ((it.src || []).length && u.id === 'kotowaza' && (it.form === 1 || Number(it.id.slice(-3)) >= 28 && Number(it.id.slice(-3)) <= 37) && !/(話|詩|言葉)から。/.test(it.why)) fail(w, '故事成語の理由に、もとの話がない');
+        const ana = (it.q.match(/□/g) || []).length, kansei = ana ? umeru(it, it.ans) : naka;
+        if (kansei.slice(0, 2) !== (it.go || '').slice(0, 2)) fail(w, '下線の言葉が、聞いている言葉とちがう: ' + kansei);
+        if (ana && !(it.go || '').includes(it.ans.replace(/[ぁ-ん]+$/, ''))) fail(w, '正解の字が、聞いている言葉にない');
+        if (ana && ana !== 4 && it.others.some((o) => it.go.includes(o[0]) && umeru(it, o[0]) === it.go)) fail(w, 'まちがいの選択肢を入れても、正しい言葉になる');
+        if (/[□]/.test(it.q.replace(/〔[^〔〕]+〕/, ''))) fail(w, '下線の外に穴がある');
+        if (ana === 2 && !/2つの□/.test(it.ask || '')) fail(w, '同じ字が2か所に入ることを、問いの文に書いていない');
+        if (ana === 4 ? !/^.{4}$/.test(it.ans) || !str(it.ask) : false) fail(w, '四字熟語を選ぶ問題の書き方がちがう');
+        if (u.id === 'jukugo' && it.form === 1 && labels.slice().sort().join() !== KUMITATE.slice().sort().join()) fail(w, '組み立ての選択肢がちがう');
+        if (u.id === 'jukugo' && it.form === 2 && !labels.every((s) => s.length === 1)) fail(w, '穴うめの選択肢が一字でない');
+        if ((it.form === 1 || it.form === 2) && u.id === 'kotowaza' && ana) fail(w, '意味を聞く問題に穴がある');
+        if (it.src.some((s) => /wiktionary/.test(s[1])) && !str(it.memo)) fail(w, 'ウィクショナリーで確かめたのに、そのことがメモにない');
       } else {
         if (!labels.every((s) => /[\u4e00-\u9fff]/.test(s) && kana(s) === kana(it.ans))) fail(w, '書きの選択肢の送りがながそろっていない');
         if (it.form < 3 ? !/^[ァ-ヶー]+$/.test(naka) : !/^[ァ-ヶー]+[ぁ-ん]+$/.test(naka) || kana(naka) !== kana(it.ans)) fail(w, '下線の言葉の書き方がちがう');
@@ -246,6 +275,7 @@ const MORE_OK = {
   const used = {};
   JS.units.forEach((u) => {
     const ansOf = {};
+    if (u.items[0].go) return;   // 熟語・ことわざは、穴の一字ではなく、言葉ごと比べる(下の「国語: 熟語・ことわざ」)
     u.items.forEach((a) => {
       if (KUMI.includes(a.ans)) return;   // 音と訓の組み合わせは、答えが4種類しかない(下で2問ずつかを確かめる)
       if (ansOf[a.ans]) fail(a.id, '正解が同じ問題がある: ' + ansOf[a.ans]);
@@ -280,6 +310,25 @@ const MORE_OK = {
   if (!app.includes("S.unit.big ? ' big'") || !app.includes('S.unit.note')) fail('core/app.js', '字の大きさ・結果の画面の一言を出していない');
   if (JS.build(K.items[0], SPI.rng(1)).text.split('<u class="gu">').length !== 2) fail('国語', '例文の下線が画面に出ない');
   if (JS.groups(true, TODAY)[0].field.id !== 'kokugo') fail('一覧', '国語が社会の上にない');
+})();
+
+// 国語: 熟語・ことわざ(2026-12-24 先生の指示)。聞いている言葉が、国語のほかの問題の「生徒に見える文」(選択肢もふくむ)に出てこない。
+// SPIの言語「語句の意味」(goku)で正解になっている言葉・問いの言葉は出さない
+(function () {
+  load('gengo/03-goku.js');
+  const kokugo = [].concat(...JS.units.filter((u) => u.field === 'kokugo').map((u) => u.items)), go = kokugo.filter((it) => it.go), seen = {};
+  const mieru = (it) => [it.q, it.ans, it.why].concat(it.others.map((o) => o[0])).join('\n');
+  const goku = GG.unitById.goku.items.map((it) => (it.form < 3 ? it.ans : it.word || it.q || it.stem || ''));
+  if (goku.some((s) => !str(s))) fail('goku', '語句の意味の、聞いている言葉が読めない');
+  go.forEach((a) => {
+    if (seen[a.go]) fail(a.id, '同じ言葉を聞いている: ' + seen[a.go]);
+    seen[a.go] = a.id;
+    const forms = [a.go, a.q.includes('□') ? umeru(a, a.ans) : sen1(a)].concat(a.go.length > 5 ? [a.go.slice(0, -1)] : []);
+    kokugo.forEach((b) => { if (a !== b && forms.some((s) => mieru(b).includes(s))) fail(a.id + ' < ' + b.id, '聞いている言葉が、ほかの問題に出てくる: ' + a.go); });
+    goku.forEach((s) => { if (forms.some((f) => s.includes(f) || f.includes(s))) fail(a.id, 'SPIの言語「語句の意味」で聞いている言葉: ' + s); });
+  });
+  const n = count(JS.unitById.jukugo.items.filter((it) => it.form === 1), (it) => it.ans);
+  if (KUMITATE.some((s) => !(n[s] >= 3))) fail('jukugo', '組み立ての4種類が、3問以上ずつでない');
 })();
 
 /* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */
