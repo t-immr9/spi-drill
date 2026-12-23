@@ -443,7 +443,7 @@
       '<div class="wrap"><div class="meta"><span class="tag">' + q.name + '</span>' +
       (redo ? '<span class="okw">まちがい直し</span>' : p.miss ? '<span class="okw">前にまちがえた問題</span>' : '') +
       (ALL ? '<span class="qid">' + q.id + ' ' + JS.stateText(q.item, today()) + '</span>' : '') + '</div>' +
-      '<div class="qtext">' + q.text + (q.fig ? '<div class="zubox">' + q.fig + '</div>' : '') + '</div><ol class="choices">';
+      '<div class="qtext' + (q.reibun ? ' gq rb' : '') + '">' + q.text + (q.fig ? '<div class="zubox">' + q.fig + '</div>' : '') + '</div><ol class="choices' + (S.unit.big ? ' big' : '') + '">';
     q.choices.forEach(function (c, i) {
       h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + JS.LETTERS[i] + '</b><span>' + c.label + '</span></button></li>';
     });
@@ -469,7 +469,7 @@
     var toRedo = !redo && S.i === S.plan.length - 1 && S.redo.length > 0;
     var last = redo ? S.at === S.redo.length - 1 : S.i === S.plan.length - 1 && !S.redo.length;
     var h = '<div class="fb ' + (ok ? 'ok' : 'ng') + '"><h2>' + (ok ? '⭕ 正解!' : '✕ 不正解') + '</h2>' +
-      (ok ? '' : '<p class="ans">正解は <b>' + SPI.joushiki.LETTERS[q.answerIndex] + '</b> ' + q.choices[q.answerIndex].label + '</p>') +
+      (ok ? '' : '<p class="ans' + (S.unit.big ? ' big' : '') + '">正解は <b>' + SPI.joushiki.LETTERS[q.answerIndex] + '</b> ' + q.choices[q.answerIndex].label + '</p>') +
       '<div class="box sol"><h3>正解の理由</h3><div class="why">' + q.why + '</div></div>' +
       (ok ? '' : '<p class="time">' + (redo ? '次に開いたときに、また出ます。' : 'この問題は、最後にもう一度出ます。') + '</p>') +
       '<button class="btn" data-act="next">' + (toRedo ? 'まちがい直しへ(' + S.redo.length + '問)' : last ? '結果を見る' : '次の問題へ') + '</button></div>';
@@ -493,7 +493,8 @@
       h += '<li><span class="mk ' + (x.ok ? 'o' : 'x') + '">' + (x.ok ? '⭕' : '✕') + '</span><span>' + (i + 1) + '. ' + x.name + '</span>' +
         '<span class="sm">' + (x.redo === null ? '' : '直し ' + (x.redo ? '⭕' : '✕')) + '</span></li>';
     });
-    h += '</ul>' + (S.redo.length ? '<p class="note" style="margin-top:14px">まちがえた問題は、次に開いたときにも出ます。</p>' : '') +
+    h += '</ul>' + (S.unit.note ? '<p class="jnote">' + S.unit.note + '</p>' : '') +
+      (S.redo.length ? '<p class="note" style="margin-top:14px">まちがえた問題は、次に開いたときにも出ます。</p>' : '') +
       '<button class="btn" data-act="again">もう1回</button><button class="btn sub" data-act="home">単元の一覧へ</button></div>';
     app.innerHTML = h;
     S.cur = null;

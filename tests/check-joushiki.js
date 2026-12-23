@@ -33,6 +33,14 @@ const ITEN = { 'chiri-059': '2027-12-31' };
 
 // 先生と決めた問題の数(2026-12-23 承認)。単元を足したら、ここにも足す
 const EXPECT = {
+  yomi: {
+    forms: { 1: 35, 2: 17, 3: 8 },
+    themes: { 仕事と会社: 33, 学校とくらし: 17, ニュースと社会: 10 }
+  },
+  kaki: {
+    forms: { 1: 20, 2: 20, 3: 20 },
+    themes: { 仕事と会社: 26, 学校とくらし: 21, ニュースと社会: 13 }
+  },
   chiri: {
     forms: { 1: 34, 2: 7, 3: 8, 4: 11 },
     themes: { 緯度と経度: 3, 時差: 4, 縮尺: 4, 等高線と地図記号: 8, 六大陸と三大洋: 4, 世界の国と首都: 11, 世界の自然と国土: 6, 世界の気候: 5, 日本の国土と地形: 5, 日本の端の島: 1, '日本の地形・気候・海流': 6, 工業地域: 3 }
@@ -54,6 +62,7 @@ const EXPECT = {
     themes: { 経済のしくみ: 14, お金と税: 12, 働くことと消費者: 14, 社会保障: 6, 国際: 16 }
   }
 };
+const KUMI = ['音+音', '訓+訓', '音+訓', '訓+音'];   // 漢字の読み 形3 の選択肢
 const yearText = (y) => (y < 0 ? '紀元前' + -y : y) + '年';   // 紀元前の年は、nen に負の数で書く
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
@@ -149,6 +158,28 @@ JS.units.forEach((u) => {
       if (/事務総長|EU|ASEAN|NATO|CPTPP|加盟国は?\d|\d+か国が加盟|兆円|時給/.test(mieru)) fail(w, '聞かないと決めたこと(事務総長・加盟国の数・毎年変わる金額など)が書いてある');
       if (/残業|時間外|休憩は|割増/.test(mieru)) fail(w, '労働時間の、原則のほかのことが書いてある');
     }
+    // 国語(2026-12-24 先生の指示): 例文の下線は1か所。読みの選択肢はひらがなだけ、書きの選択肢は漢字を使い、送りがなは4つとも同じ
+    if (u.field === 'kokugo') {
+      const sen = it.q.match(/〔[^〔〕]+〕/g) || [], naka = (sen[0] || '').slice(1, -1), kana = (s) => s.replace(/[^ぁ-ん]/g, '');
+      if (!str(u.formByNo[it.form].ask)) fail(w, '問いの文(ask)がない');
+      if (sen.length !== 1 || /[〔〕]/.test(it.q.replace(sen[0], ''))) fail(w, '例文の下線が1か所でない');
+      if (!str(it.why) || /[〔〕]/.test(it.why + labels.join(''))) fail(w, '理由・選択肢に下線の印がある');
+      if (u.id === 'yomi') {
+        if (it.form === 3) { if (!labels.every((s) => KUMI.includes(s))) fail(w, '音と訓の組み合わせの選択肢がちがう'); }
+        else {
+          if (!labels.every((s) => /^[ぁ-んー]+$/.test(s))) fail(w, '読みの選択肢に、ひらがなでない字がある');
+          if (it.form === 2 && !kana(naka)) fail(w, '下線の言葉に送りがながない');
+          if (it.form === 2 && !it.ans.endsWith(naka.replace(/^[^ぁ-ん]+/, ''))) fail(w, '読みが送りがなと合わない');
+          if (!it.why.startsWith(naka + '(' + it.ans + ')')) fail(w, '理由が「言葉(読み)」で始まっていない');
+        }
+      } else {
+        if (!labels.every((s) => /[\u4e00-\u9fff]/.test(s) && kana(s) === kana(it.ans))) fail(w, '書きの選択肢の送りがながそろっていない');
+        if (it.form < 3 ? !/^[ァ-ヶー]+$/.test(naka) : !/^[ァ-ヶー]+[ぁ-ん]+$/.test(naka) || kana(naka) !== kana(it.ans)) fail(w, '下線の言葉の書き方がちがう');
+        if (it.form === 3 && !it.src.some((s) => /異字同訓/.test(s[0]))) fail(w, '同訓異字の出典に「使い分け例」がない');
+      }
+      // 読みや書き方が2つ以上ある語は出さない(先生の指示の例と、作るときに外した語)
+      if (/重複|早急|依存|貼付|兆候|徴候|体裁|必須|歳暮|出納|相殺|代替|施行|遺言|寄贈|老舗|顧客/.test(it.q + it.ans)) fail(w, '読み・書き方が2つ以上ある語が入っている');
+    }
     // 図
     if (u.formByNo[it.form].name === '図を見て答える' && !it.fig) fail(w, '図がない');
     if (it.fig) {
@@ -216,13 +247,15 @@ const MORE_OK = {
   JS.units.forEach((u) => {
     const ansOf = {};
     u.items.forEach((a) => {
+      if (KUMI.includes(a.ans)) return;   // 音と訓の組み合わせは、答えが4種類しかない(下で2問ずつかを確かめる)
       if (ansOf[a.ans]) fail(a.id, '正解が同じ問題がある: ' + ansOf[a.ans]);
       ansOf[a.ans] = a.id;
       if (u.formByNo[a.form].name === '計算') return;   // 計算の答えの数は、ほかの問題に出てきても手がかりにならない
       const words = a.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流|扇状地|三角州)は/, '').replace(/(大陸|農業|現象|海岸|山脈)$/, ''));
       u.items.forEach((b) => {
         if (a === b) return;
-        const text = b.q + b.why + ((b.fig || '').match(/aria-label="([^"]*)"/) || ['', ''])[1];
+        // 漢字の書きは、使い分けを理由に書く(先生の指示)ので、同じ選択肢の組の問題の理由に、正解の言葉が出てくるのはよい
+        const text = b.q + (u.id === 'kaki' && b.others.some((o) => o[0] === a.ans) ? '' : b.why) + ((b.fig || '').match(/aria-label="([^"]*)"/) || ['', ''])[1];
         if (!words.every((w) => text.includes(w))) return;
         const k = a.id + ' < ' + b.id;
         used[k] = 1;
@@ -231,6 +264,22 @@ const MORE_OK = {
     });
   });
   Object.keys(MORE_OK).forEach((k) => { if (!used[k]) fail(k, 'MORE_OK に、いらない行がある'); });
+})();
+
+// 国語: 2つの単元で同じ語を使わない(片方で聞く語が、もう片方の例文・選択肢・理由に出てこない)。形3 は組み合わせごとに2問ずつ
+(function () {
+  const Y = JS.unitById.yomi, K = JS.unitById.kaki, naka = (it) => it.q.match(/〔([^〔〕]+)〕/)[1];
+  const mieru = (it) => [it.q, it.ans, it.why].concat(it.others.map((o) => o[0])).join('\n');
+  Y.items.forEach((a) => K.items.forEach((b) => { if (mieru(b).includes(naka(a))) fail(a.id + ' と ' + b.id, '読みで聞く語が、書きの問題に出てくる: ' + naka(a)); }));
+  K.items.forEach((a) => Y.items.forEach((b) => { if (mieru(b).includes(a.ans)) fail(a.id + ' と ' + b.id, '書きで聞く語が、読みの問題に出てくる: ' + a.ans); }));
+  const go = Y.items.map(naka); if (new Set(go).size !== go.length) fail('yomi', '同じ語を2回聞いている');
+  if (!same(count(Y.items.filter((it) => it.form === 3), (it) => it.ans), Object.fromEntries(KUMI.map((s) => [s, 2])))) fail('yomi', '音と訓の組み合わせが2問ずつでない');
+  // 画面: 書きだけ、選択肢の字が大きく、結果に一言が出る
+  if (!K.big || Y.big || K.note !== '本番は書いて答えることも多いので、まちがえた字は紙に書いて練習しよう。' || Y.note) fail('国語', '字の大きさか、結果の画面の一言がちがう');
+  const app = read('core/app.js');
+  if (!app.includes("S.unit.big ? ' big'") || !app.includes('S.unit.note')) fail('core/app.js', '字の大きさ・結果の画面の一言を出していない');
+  if (JS.build(K.items[0], SPI.rng(1)).text.split('<u class="gu">').length !== 2) fail('国語', '例文の下線が画面に出ない');
+  if (JS.groups(true, TODAY)[0].field.id !== 'kokugo') fail('一覧', '国語が社会の上にない');
 })();
 
 /* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */

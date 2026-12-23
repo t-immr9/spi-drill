@@ -225,6 +225,12 @@ u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underlin
 /* ---- 一般常識(2026-12-23) ---- */
 .fname { font-size: 15px; margin: 18px 0 8px; padding-left: 8px; border-left: 4px solid var(--accent); }
 .unit .jmiss { color: var(--ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 10px; font-weight: 700; }
+/* 国語(2026-12-24)。例文は少し大きく。漢字の書きは、似た字を見分けられるように、選択肢の字を大きくする */
+.gq.rb .gx { font-size: 19px; line-height: 1.8; margin: 0; }
+.choices.big .ch { min-height: 60px; }
+.choices.big .ch span { font-size: 30px; line-height: 1.35; letter-spacing: .06em; }
+.fb .ans.big { font-size: 26px; line-height: 1.4; }
+.jnote { background: var(--accent-soft); color: var(--ink); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin: 14px 0 0; font-size: 15px; font-weight: 700; }
 /* 図(SVG)。色は変数だけで決める(暗い表示でも読めるように) */
 .zubox { margin: 8px 0 2px; }
 .zu { display: block; width: 100%; max-width: 340px; margin: 0 auto; }

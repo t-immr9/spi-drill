@@ -19,6 +19,7 @@
   .q .hd b { font-size: 17px; color: var(--ink); }
   .q .st.no { color: var(--accent); font-weight: 700; }
   .q .tx { margin: 6px 0; }
+  .q .tx.gq > span { display: block; }
   .q .zu { max-width: 260px; margin: 0; }
   .q table { border-collapse: collapse; width: 100%; font-size: 14px; }
   .q td { border-top: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
@@ -94,7 +95,7 @@
       '<span class="st' + (JS.isOpen(it, day) ? '' : ' no') + '">' + JS.stateText(it, day) + '</span>' +
       (it.asOf ? '<span>' + e(it.asOf) + 'の情報</span>' : '') + (it.until ? '<span>期限 ' + it.until + '</span>' : '') + '</div>' +
       (it.horyu ? '<p class="hr"><b>保留の理由</b> ' + e(it.horyu) + '</p>' : '') +
-      '<p class="tx">' + e(it.q) + '</p>' + (it.fig || '') +
+      '<div class="tx' + (u.formByNo[it.form].ask ? ' gq' : '') + '">' + JS.textHtml(u, it) + '</div>' + (it.fig || '') +
       '<table><tr class="ok"><td class="k">正解</td><td class="w">' + e(it.ans) + '</td><td>理由: ' + e(it.why) + '</td></tr>';
     it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="w">' + e(o[0]) + '</td><td>' + e(o[1]) + '</td></tr>'; });
     h += '</table>';

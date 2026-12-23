@@ -19,6 +19,8 @@
   ];
   // 問題のファイル。単元を足したら、ここに1行足す
   JS.FILES = [
+    'joushiki/kokugo/yomi.js',
+    'joushiki/kokugo/kaki.js',
     'joushiki/shakai/chiri.js',
     'joushiki/shakai/nihonshi.js',
     'joushiki/shakai/sekaishi.js',
@@ -31,7 +33,8 @@
   JS.addUnit = function (def) {
     if (JS.unitById[def.id]) return;   // 読みこみ直したときに2つ入らないように
     if (!JS.FIELDS.some(function (f) { return f.id === def.field; })) throw new Error('一般常識の分野の ID がちがう: ' + def.field);
-    var u = { id: def.id, field: def.field, name: def.name, desc: def.desc, forms: def.forms, items: def.items, formByNo: {} };
+    // big: 選択肢の字を大きくする / note: 結果の画面に出す一言(どちらも、ある単元だけ。2026-12-24 漢字の書きで足した)
+    var u = { id: def.id, field: def.field, name: def.name, desc: def.desc, big: !!def.big, note: def.note || '', forms: def.forms, items: def.items, formByNo: {} };
     u.forms.forEach(function (f) { u.formByNo[f.form] = f; });
     u.items.forEach(function (it) { it.unit = u.id; });
     JS.units.push(u);
@@ -93,6 +96,12 @@
     return out.concat(rng.shuffle(rest));
   };
 
+  // 問題文の HTML。形に問いの文(ask)があるとき(国語)は、「問いの文」と「例文」の2行にし、例文の〔 〕を下線にする
+  JS.textHtml = function (u, item) {
+    var ask = u.formByNo[item.form].ask;
+    return ask ? '<span class="gi">' + GG.esc(ask) + '</span><span class="gx">' + GG.mark(GG.esc(item.q)) + '</span>' : GG.esc(item.q);
+  };
+
   /* ---- 1問を画面用の形にする。正解の位置を先にくじで決め、残りの選択肢をまぜて並べる ---- */
   JS.build = function (item, rng) {
     var u = JS.unitById[item.unit];
@@ -102,7 +111,7 @@
     labels.splice(k, 0, item.ans);
     return {
       id: item.id, unit: item.unit, form: item.form, item: item, name: u.formByNo[item.form].name,
-      text: GG.esc(item.q), fig: item.fig || '',
+      text: JS.textHtml(u, item), reibun: !!u.formByNo[item.form].ask, fig: item.fig || '',
       choices: labels.map(function (l, i) { return { label: GG.esc(l), text: l, ok: i === k }; }),
       answerIndex: k, why: GG.esc(item.why)
     };
