@@ -22,7 +22,8 @@
     'joushiki/shakai/chiri.js',
     'joushiki/shakai/nihonshi.js',
     'joushiki/shakai/sekaishi.js',
-    'joushiki/shakai/seiji.js'
+    'joushiki/shakai/seiji.js',
+    'joushiki/shakai/keizai.js'
   ];
 
   JS.units = [];

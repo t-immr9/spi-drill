@@ -45,13 +45,17 @@ const EXPECT = {
   seiji: {
     forms: { 1: 38, 2: 9, 4: 3 },
     themes: { 日本国憲法と基本的人権: 14, 国会: 12, 内閣: 8, 裁判所: 9, 選挙と地方自治: 7 }
+  },
+  keizai: {
+    forms: { 1: 37, 2: 8, 3: 2, 4: 3 },
+    themes: { 経済のしくみ: 12, お金と税: 10, 働くことと消費者: 12, 社会保障: 6, 国際: 10 }
   }
 };
 const yearText = (y) => (y < 0 ? '紀元前' + -y : y) + '年';   // 紀元前の年は、nen に負の数で書く
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
-/* ---- 計算問題: 問題文に出てくる数から、別の方法(1時間ずつもどす・1cmずつ足す・線を1本ずつ数える)で計算し直す ---- */
+/* ---- 計算問題: 問題文に出てくる数から、別の方法(1時間ずつもどす・1cmずつ足す・線を1本ずつ数える・1ドルずつ数える)で計算し直す ---- */
 function hourText(day, h) { return '1月' + day + '日 ' + (h < 12 ? '午前' + h : '午後' + (h - 12)) + '時'; }
 function recalc(c) {
   if (c.type === 'jisa') {
@@ -66,6 +70,10 @@ function recalc(c) {
   if (c.type === 'chizu') { let n = 0; for (let r = c.km * 1000 * 100; r > 0; r -= c.bunbo) n++; return { ans: n + 'cm', need: [man[c.bunbo], c.km + 'km'] }; }
   if (c.type === 'shukushaku') { const b = Object.keys(man).find((k) => k * c.cm === c.km * 100000); return { ans: man[b], need: [c.km + 'km', c.cm + 'cm'] }; }
   if (c.type === 'toukousen') { let m = c.from; for (let i = 0; i < c.n; i++) m += c.step; return { ans: m + 'm', need: ['2万5千分の1'], top: c.top }; }
+  // 円とドル: かけ算・わり算を使わず、1ドル分ずつ足す・ひく
+  const en = (x) => String(x).replace(/\B(?=(\d{3})+$)/g, ',') + '円', rate = (x) => '1ドル=' + x + '円';
+  if (c.type === 'doru-en') { let a = 0, b = 0; for (let i = 0; i < c.doru; i++) { a += c.mae; b += c.ato; } return { ans: en(Math.abs(a - b)) + (b < a ? '安くなる' : '高くなる'), need: [c.doru + 'ドル', rate(c.mae) + 'から', rate(c.ato) + 'に'] }; }
+  if (c.type === 'en-doru') { let n = 0, r = c.en; for (; r >= c.ato; r -= c.ato) n++; return { ans: r ? 'わりきれない' : n + 'ドル', need: [en(c.en), rate(c.mae) + 'から', rate(c.ato) + 'に'] }; }
   return null;
 }
 
@@ -127,6 +135,14 @@ JS.units.forEach((u) => {
       if (/立候補/.test(it.q) && it.until !== '2027-12-31') fail(w, '立候補できる年齢の問題の期限が 2027-12-31 でない');
       if (/定数|小選挙区|比例|ブロック|465|289|176/.test(mieru)) fail(w, '議員定数・小選挙区・比例代表のことが書いてある');
       if (/自民|立憲民主|公明|維新|共産党|国民民主|れいわ|参政党/.test(mieru)) fail(w, '政党の名前が書いてある');
+    }
+    // 経済・国際(2026-12-23 先生の指示): 消費税の税率と国民年金の加入年齢には期限を付ける。食料品の税率・毎年変わる数字・加盟国の数・事務総長のことは書かない
+    if (u.id === 'keizai') {
+      const mieru = [it.q, it.why].concat(labels).join('\n'), zenbu = mieru + it.others.map((o) => o[1]).join() + (it.memo || '');
+      if ((/消費税/.test(it.q) || /国民年金/.test(it.q)) && it.until !== '2028-03-31') fail(w, '消費税の税率・国民年金の加入年齢の問題の期限が 2028-03-31 でない');
+      if (/軽減税率|食料品|食品|(^|[^\d.])8%/.test(zenbu)) fail(w, '食料品の税率のことが書いてある');
+      if (/事務総長|EU|ASEAN|NATO|CPTPP|加盟国は?\d|\d+か国が加盟|兆円|時給/.test(mieru)) fail(w, '聞かないと決めたこと(事務総長・加盟国の数・毎年変わる金額など)が書いてある');
+      if (/残業|時間外|休憩は|割増/.test(mieru)) fail(w, '労働時間の、原則のほかのことが書いてある');
     }
     // 図
     if (u.formByNo[it.form].name === '図を見て答える' && !it.fig) fail(w, '図がない');
