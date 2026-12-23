@@ -31,8 +31,8 @@ function memStorage() {
 // 先生と決めた問題の数(2026-12-23 承認)。単元を足したら、ここにも足す
 const EXPECT = {
   chiri: {
-    forms: { 1: 8, 2: 3, 3: 4, 4: 5 },
-    themes: { 緯度と経度: 2, 時差: 2, 縮尺: 2, 等高線と地図記号: 4, 六大陸と三大洋: 2, 世界の国と首都: 2, 世界の気候: 2, 日本の端の島: 1, '日本の地形・気候・海流': 2, 工業地域: 1 }
+    forms: { 1: 25, 2: 6, 3: 8, 4: 11 },
+    themes: { 緯度と経度: 2, 時差: 4, 縮尺: 4, 等高線と地図記号: 7, 六大陸と三大洋: 2, 世界の国と首都: 7, 世界の自然と国土: 6, 世界の気候: 5, 日本の国土と地形: 5, 日本の端の島: 1, '日本の地形・気候・海流': 5, 工業地域: 2 }
   }
 };
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
@@ -44,11 +44,14 @@ function recalc(c) {
   if (c.type === 'jisa') {
     let lon = c.from, day = c.day, h = c.hour;
     while (lon > c.to) { lon -= 15; h--; if (h < 0) { h = 23; day--; } }
-    return { ans: hourText(day, h), need: ['東経' + c.from + '度', (c.to < 0 ? '西経' : '東経') + Math.abs(c.to) + '度', hourText(c.day, c.hour).replace(' ', '')] };
+    while (lon < c.to) { lon += 15; h++; if (h > 23) { h = 0; day++; } }
+    const kei = (x) => (x < 0 ? '西経' : '東経') + Math.abs(x) + '度';
+    return { ans: hourText(day, h), need: [kei(c.from), kei(c.to), hourText(c.day, c.hour).replace(' ', '')] };
   }
-  const man = { 25000: '2万5千分の1', 50000: '5万分の1' };
+  const man = { 25000: '2万5千分の1', 50000: '5万分の1', 200000: '20万分の1' };
   if (c.type === 'jissai') { let cm = 0; for (let i = 0; i < c.cm; i++) cm += c.bunbo; return { ans: cm / 100 / 1000 + 'km', need: [man[c.bunbo], c.cm + 'cm'] }; }
   if (c.type === 'chizu') { let n = 0; for (let r = c.km * 1000 * 100; r > 0; r -= c.bunbo) n++; return { ans: n + 'cm', need: [man[c.bunbo], c.km + 'km'] }; }
+  if (c.type === 'shukushaku') { const b = Object.keys(man).find((k) => k * c.cm === c.km * 100000); return { ans: man[b], need: [c.km + 'km', c.cm + 'cm'] }; }
   if (c.type === 'toukousen') { let m = c.from; for (let i = 0; i < c.n; i++) m += c.step; return { ans: m + 'm', need: ['2万5千分の1'], top: c.top }; }
   return null;
 }
@@ -138,6 +141,35 @@ JS.units.forEach((u) => {
     const on = Math.abs(((ax - x[1]) / x[3]) ** 2 + ((ay - x[2]) / x[4]) ** 2 - 1) < 0.02;
     if (on !== (i === it.calc.n)) fail(it.id, 'A が ' + it.calc.n + ' 本目の線の上にない');
   });
+})();
+
+/* ---- 1の2. ほかの問題の答えが、問題文・理由・図の説明で分かってしまわないか(2026-12-23 先生の指示) ----
+   正解の言葉が、ほかの問題の「生徒に見える文」に出てきたら失敗にする。
+   読んで、答えのもれにならないと確かめたものだけ、下の MORE_OK に理由つきで書く(「正解の問題 < 言葉が出てくる問題」)。 */
+const MORE_OK = {
+  'chiri-001 < chiri-020': '「赤道に近い」とあるだけで、緯度0度の線の名前だとは書いていない(はじめの20問。先生の確認ずみ)',
+  'chiri-049 < chiri-005': 'シドニーが首都でないと書いてあるだけで、気候や南半球のことは書いていない'
+};
+(function () {
+  const used = {};
+  JS.units.forEach((u) => {
+    const ansOf = {};
+    u.items.forEach((a) => {
+      if (ansOf[a.ans]) fail(a.id, '正解が同じ問題がある: ' + ansOf[a.ans]);
+      ansOf[a.ans] = a.id;
+      if (a.form === 3) return;   // 計算の答えの数は、ほかの問題に出てきても手がかりにならない
+      const words = a.ans.replace(/\(.*?\)/g, '').split(/ ― |、/).map((s) => s.replace(/^(暖流|寒流|扇状地|三角州)は/, '').replace(/(大陸|農業|現象|海岸|山脈)$/, ''));
+      u.items.forEach((b) => {
+        if (a === b) return;
+        const text = b.q + b.why + ((b.fig || '').match(/aria-label="([^"]*)"/) || ['', ''])[1];
+        if (!words.every((w) => text.includes(w))) return;
+        const k = a.id + ' < ' + b.id;
+        used[k] = 1;
+        if (!MORE_OK[k]) fail(k, '正解の言葉(' + words.join('・') + ')が、ほかの問題の文に出てくる');
+      });
+    });
+  });
+  Object.keys(MORE_OK).forEach((k) => { if (!used[k]) fail(k, 'MORE_OK に、いらない行がある'); });
 })();
 
 /* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */
