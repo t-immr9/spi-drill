@@ -10,6 +10,7 @@
 
   SPI.joushiki.addUnit({
     id: 'nihonshi', field: 'shakai', name: '日本史',
+    desc: '縄文時代から戦後まで',
     forms: [
       { form: 1, name: 'できごと・人物・ことば' },
       { form: 2, name: '正しい組み合わせ' },

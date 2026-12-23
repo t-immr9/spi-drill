@@ -1,11 +1,11 @@
 /* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/(非言語)、gengo.js と gengo/(言語)、joushiki.js と joushiki/(一般常識)。記録は store.js。
-   はじめの画面で「非言語」「言語」を切りかえる(言語は index.html#gengo)。
-   一般常識(index.html#joushiki)は、開いたときだけ問題を読みこむ。
+   はじめの画面で「非言語」「言語」「一般常識」を切りかえる(言語は index.html#gengo、一般常識は index.html#joushiki)。
+   一般常識は、開いたときだけ問題を読みこむ。
    index.html?all=1 は先生用: 言語の未確認・保留の問題も出す(2026-12-18)。 */
 (function () {
-  /* ★「一般常識」のタブを全員に見せるか(2026-12-23)。先生が「公開してよい」と言ったら、下の false を true にする(変えるのはこの1か所だけ)。
-     false のあいだは試作中で、index.html#joushiki で開いたときだけタブが出る。 */
-  var JOUSHIKI_KOUKAI = false;
+  /* ★「一般常識」のタブを全員に見せるか。2026-12-23 に先生の「公開してよい」で true にした(公開中)。
+     急いで隠したいときは false にする(index.html#joushiki で開いたときだけタブが出る)。変えるのはこの1か所だけ。 */
+  var JOUSHIKI_KOUKAI = true;
 
   var SPI = window.SPI;
   var GG = SPI.gengo;
@@ -28,7 +28,6 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
   function mode() { return location.hash === '#gengo' ? 'gengo' : location.hash === '#joushiki' ? 'joushiki' : 'hi'; }
-  var HOME_TITLE = JOUSHIKI_KOUKAI ? 'SPI ドリル(非言語・言語・一般常識)' : document.title;
   function recText(r) { return r && r.asked ? '<b>' + r.correct + '/' + r.asked + '</b><br>' + r.plays + '回' : 'まだ'; }
 
   /* ---- 単元の一覧(非言語・言語) ---- */
@@ -37,7 +36,6 @@
     S = null;
     app.classList.remove('long');
     var m = mode();
-    document.title = m === 'joushiki' ? 'SPI ドリル(一般常識)' : HOME_TITLE;
     if (m === 'joushiki') { renderJoushikiHome(); return; }
     var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a>' +
       '<h1>SPI <b>' + (m === 'gengo' ? '言語' : '非言語') + '</b>ドリル</h1>' +
@@ -51,7 +49,7 @@
     window.scrollTo(0, 0);
   }
 
-  // 非言語・言語・一般常識の切りかえ。一般常識は、公開するまでは #joushiki で開いたときだけ出す
+  // 非言語・言語・一般常識の切りかえ。一般常識は、JOUSHIKI_KOUKAI が false のときは #joushiki で開いたときだけ出す
   function fieldNav(m) {
     var tabs = [['hi', '非言語'], ['gengo', '言語']];
     if (JOUSHIKI_KOUKAI || m === 'joushiki') tabs.push(['joushiki', '一般常識']);
@@ -395,7 +393,7 @@
 
   function renderJoushikiHome() {
     loadJoushiki();
-    var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a><h1>SPI <b>一般常識</b>ドリル</h1>' +
+    var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a><h1><b>一般常識</b>ドリル</h1>' +
       '<p>就職試験の一般常識の練習。1回10問の4択です。</p></header>' + fieldNav('joushiki') + '<div class="wrap">';
     if (jState === 'ready') h += joushikiList();
     else if (jState === 'error') h += '<p class="note">問題を読みこめませんでした。電波のよい所で、もう一度ためしてください。</p><button class="btn" data-act="jreload">もう一度読みこむ</button>';
@@ -414,7 +412,7 @@
       g.units.forEach(function (u) {
         var ids = JS.available(u, ALL, day).map(function (it) { return it.id; });
         var n = SPI.joushikiStore.miss(LS, u.id).filter(function (id) { return ids.indexOf(id) >= 0; }).length;
-        h += '<li><button class="unit" data-act="jstart" data-u="' + u.id + '"><span><span class="nm">' + u.name + '</span>' +
+        h += '<li><button class="unit" data-act="jstart" data-u="' + u.id + '"><span><span class="nm">' + u.name + '</span><br><span class="ty">' + u.desc + '</span>' +
           (n ? '<br><span class="ty jmiss">まちがい直し ' + n + '問</span>' : '') + '</span>' +
           '<span class="rec">' + recText(rec.units[u.id]) + '</span></button></li>';
       });

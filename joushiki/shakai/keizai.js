@@ -63,6 +63,7 @@
 
   SPI.joushiki.addUnit({
     id: 'keizai', field: 'shakai', name: '経済・国際',
+    desc: 'お金と税・働くきまり・社会保障・国連',
     forms: [
       { form: 1, name: 'ことば・数字' },
       { form: 2, name: '正しい組み合わせ' },

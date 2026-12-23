@@ -10,6 +10,7 @@
 
   SPI.joushiki.addUnit({
     id: 'sekaishi', field: 'shakai', name: '世界史',
+    desc: '古代文明から冷戦の終わりまで',
     forms: [
       { form: 1, name: 'できごと・人物・ことば' },
       { form: 2, name: '正しい組み合わせ' },

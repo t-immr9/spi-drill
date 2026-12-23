@@ -60,6 +60,7 @@
 
   SPI.joushiki.addUnit({
     id: 'seiji', field: 'shakai', name: '政治',
+    desc: '憲法・国会・内閣・裁判所・選挙',
     forms: [
       { form: 1, name: 'ことば・数字' },
       { form: 2, name: '正しい組み合わせ' },

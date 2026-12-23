@@ -31,7 +31,7 @@
   JS.addUnit = function (def) {
     if (JS.unitById[def.id]) return;   // 読みこみ直したときに2つ入らないように
     if (!JS.FIELDS.some(function (f) { return f.id === def.field; })) throw new Error('一般常識の分野の ID がちがう: ' + def.field);
-    var u = { id: def.id, field: def.field, name: def.name, forms: def.forms, items: def.items, formByNo: {} };
+    var u = { id: def.id, field: def.field, name: def.name, desc: def.desc, forms: def.forms, items: def.items, formByNo: {} };
     u.forms.forEach(function (f) { u.formByNo[f.form] = f; });
     u.items.forEach(function (it) { it.unit = u.id; });
     JS.units.push(u);

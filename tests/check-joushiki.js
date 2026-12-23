@@ -87,6 +87,7 @@ JS.units.forEach((u) => {
     if (!same(count(u.items, (it) => it.form), ex.forms)) fail(u.id, '形ごとの数がちがう ' + JSON.stringify(count(u.items, (it) => it.form)));
     if (!same(count(u.items, (it) => it.theme), ex.themes)) fail(u.id, '範囲ごとの数がちがう ' + JSON.stringify(count(u.items, (it) => it.theme)));
   }
+  if (!str(u.desc) || u.desc.length > 24) fail(u.id, '一覧に出す短い説明(desc)がないか、長い(24字まで)');
   const qs = {};
   u.items.forEach((it) => {
     const w = it.id || u.id;

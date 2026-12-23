@@ -82,6 +82,7 @@
 
   SPI.joushiki.addUnit({
     id: 'chiri', field: 'shakai', name: '地理',
+    desc: '国と首都・地図の読み方・時差・気候',
     forms: [
       { form: 1, name: 'ことば・事実' },
       { form: 2, name: '正しい組み合わせ' },
