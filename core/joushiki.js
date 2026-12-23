@@ -19,7 +19,8 @@
   ];
   // 問題のファイル。単元を足したら、ここに1行足す
   JS.FILES = [
-    'joushiki/shakai/chiri.js'
+    'joushiki/shakai/chiri.js',
+    'joushiki/shakai/nihonshi.js'
   ];
 
   JS.units = [];

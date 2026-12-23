@@ -33,6 +33,10 @@ const EXPECT = {
   chiri: {
     forms: { 1: 25, 2: 6, 3: 8, 4: 11 },
     themes: { 緯度と経度: 2, 時差: 4, 縮尺: 4, 等高線と地図記号: 7, 六大陸と三大洋: 2, 世界の国と首都: 7, 世界の自然と国土: 6, 世界の気候: 5, 日本の国土と地形: 5, 日本の端の島: 1, '日本の地形・気候・海流': 5, 工業地域: 2 }
+  },
+  nihonshi: {
+    forms: { 1: 32, 2: 10, 3: 8 },
+    themes: { '縄文〜平安': 13, '鎌倉〜戦国': 10, 江戸: 11, '明治〜昭和前期': 10, 戦後: 6 }
   }
 };
 const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
@@ -85,13 +89,14 @@ JS.units.forEach((u) => {
     if (new Set(labels.map((s) => s.replace(/\s/g, ''))).size !== labels.length) fail(w, '選択肢が重なっている');
     if (!it.others.every((o) => str(o[0]) && str(o[1]))) fail(w, 'ほかの選択肢の、ちがう理由がない');
     labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
-    // 理由に正解の言葉がある
-    it.ans.split(/ ― |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
-      if (it.form !== 3 && it.id !== 'chiri-008' && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
+    // 理由に正解の言葉がある(別の呼び名のかっこは、取って比べる)
+    it.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
+      if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
     });
     // 出典
     if (!Array.isArray(it.src) || !it.src.length || !it.src.every((s) => str(s[0]) && /^https?:\/\//.test(s[1]) && str(s[2]))) fail(w, '出典(名前・URL・確かめた内容)がない');
     if (!DATE.test(it.srcDay || '')) fail(w, '出典を見た日がない');
+    if (it.src && it.src.every((s) => /kotobank\.jp/.test(s[1])) && !str(it.memo)) fail(w, '百科事典だけで確かめたのに、そのことがメモにない');
     // 確認の記録と保留(言語と同じ決まり)
     if (!it.checked || typeof it.checked !== 'object') fail(w, '確認の記録の欄がない');
     else Object.keys(it.checked).forEach((k) => {
@@ -114,6 +119,20 @@ JS.units.forEach((u) => {
       if (!/^<svg class="zu" viewBox="0 0 \d+ \d+" role="img"/.test(it.fig) || !lab) fail(w, '図の書き方がちがう');
       if (lab && lab.includes(it.ans)) fail(w, '図の説明に正解が書いてある');
       if (/#[0-9a-f]{3,6}\b|(fill|stroke)="/i.test(it.fig)) fail(w, '図に色が直接書いてある(暗い表示で読めない)');
+    }
+    // 年代の古い順: 年の表から、ならび順を作り直す。年が近すぎない(15年以上)・理由に年がある
+    if ((u.formByNo[it.form].name === '年代の古い順') !== !!it.nen) fail(w, '年の表(nen)があるはずの形とちがう');
+    if (it.nen) {
+      const nen = Object.fromEntries(it.nen), kotoba = Object.keys(nen);
+      if (kotoba.slice().sort((a, b) => nen[a] - nen[b]).join(' → ') !== it.ans) fail(w, '正解が、年の古い順でない');
+      it.others.forEach((o) => { if (o[0].split(' → ').sort().join() !== kotoba.slice().sort().join()) fail(w, '選択肢のできごとがちがう: ' + o[0]); });
+      const y = Object.values(nen).sort((a, b) => a - b);
+      if (y.length !== 3 || y.some((v, i) => i && v - y[i - 1] < 15)) fail(w, '年が近すぎる');
+      kotoba.forEach((k) => {
+        if (!it.why.includes(k + '(' + nen[k] + '年)')) fail(w, '理由に年がない: ' + k);
+        if (!it.q.includes('「' + k + '」')) fail(w, '問題文にできごとがない: ' + k);
+      });
+      if (kotoba.map((k) => [it.q.indexOf('「' + k + '」'), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(' → ') === it.ans) fail(w, '問題文のならびが、そのまま正解になっている');
     }
     // 計算し直し
     if (u.formByNo[it.form].name === '計算' && !it.calc) fail(w, '計算の数がない');
@@ -157,8 +176,8 @@ const MORE_OK = {
     u.items.forEach((a) => {
       if (ansOf[a.ans]) fail(a.id, '正解が同じ問題がある: ' + ansOf[a.ans]);
       ansOf[a.ans] = a.id;
-      if (a.form === 3) return;   // 計算の答えの数は、ほかの問題に出てきても手がかりにならない
-      const words = a.ans.replace(/\(.*?\)/g, '').split(/ ― |、/).map((s) => s.replace(/^(暖流|寒流|扇状地|三角州)は/, '').replace(/(大陸|農業|現象|海岸|山脈)$/, ''));
+      if (u.formByNo[a.form].name === '計算') return;   // 計算の答えの数は、ほかの問題に出てきても手がかりにならない
+      const words = a.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流|扇状地|三角州)は/, '').replace(/(大陸|農業|現象|海岸|山脈)$/, ''));
       u.items.forEach((b) => {
         if (a === b) return;
         const text = b.q + b.why + ((b.fig || '').match(/aria-label="([^"]*)"/) || ['', ''])[1];
