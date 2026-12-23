@@ -1,7 +1,12 @@
-/* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/(非言語)、gengo.js と gengo/(言語)。記録は store.js。
+/* 画面・目安時間のバー・おかわり。問題の作り方は engine.js と units/(非言語)、gengo.js と gengo/(言語)、joushiki.js と joushiki/(一般常識)。記録は store.js。
    はじめの画面で「非言語」「言語」を切りかえる(言語は index.html#gengo)。
+   一般常識(index.html#joushiki)は、開いたときだけ問題を読みこむ。
    index.html?all=1 は先生用: 言語の未確認・保留の問題も出す(2026-12-18)。 */
 (function () {
+  /* ★「一般常識」のタブを全員に見せるか(2026-12-23)。先生が「公開してよい」と言ったら、下の false を true にする(変えるのはこの1か所だけ)。
+     false のあいだは試作中で、index.html#joushiki で開いたときだけタブが出る。 */
+  var JOUSHIKI_KOUKAI = false;
+
   var SPI = window.SPI;
   var GG = SPI.gengo;
   var app = document.getElementById('app');
@@ -22,7 +27,8 @@
   function pad(x) { return (x < 10 ? '0' : '') + x; }
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
-  function mode() { return location.hash === '#gengo' ? 'gengo' : 'hi'; }
+  function mode() { return location.hash === '#gengo' ? 'gengo' : location.hash === '#joushiki' ? 'joushiki' : 'hi'; }
+  var HOME_TITLE = JOUSHIKI_KOUKAI ? 'SPI ドリル(非言語・言語・一般常識)' : document.title;
   function recText(r) { return r && r.asked ? '<b>' + r.correct + '/' + r.asked + '</b><br>' + r.plays + '回' : 'まだ'; }
 
   /* ---- 単元の一覧(非言語・言語) ---- */
@@ -31,18 +37,27 @@
     S = null;
     app.classList.remove('long');
     var m = mode();
+    document.title = m === 'joushiki' ? 'SPI ドリル(一般常識)' : HOME_TITLE;
+    if (m === 'joushiki') { renderJoushikiHome(); return; }
     var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a>' +
       '<h1>SPI <b>' + (m === 'gengo' ? '言語' : '非言語') + '</b>ドリル</h1>' +
       '<p>' + (m === 'gengo' ? '就職試験(SPI)の言語(国語)の練習。1回5問。本番と同じ形の5択・6択です。'
         : '就職試験(SPI)の非言語の練習。1回5問・A〜E の5択。数値は毎回かわります。') + '</p></header>' +
-      '<nav class="field"><button data-act="mode" data-m="hi" class="' + (m === 'hi' ? 'on' : '') + '">非言語</button>' +
-      '<button data-act="mode" data-m="gengo" class="' + (m === 'gengo' ? 'on' : '') + '">言語</button></nav>' +
-      '<div class="wrap">';
+      fieldNav(m) + '<div class="wrap">';
     if (m === 'gengo') h += gengoList();
     else h += hiList();
     h += '<p class="note" style="margin-top:14px">記録(正答/問題数・回数)は、このブラウザに保存されます。非言語と言語は別々に記録します。おかわりの問題は数えません。</p></div>';
     app.innerHTML = h;
     window.scrollTo(0, 0);
+  }
+
+  // 非言語・言語・一般常識の切りかえ。一般常識は、公開するまでは #joushiki で開いたときだけ出す
+  function fieldNav(m) {
+    var tabs = [['hi', '非言語'], ['gengo', '言語']];
+    if (JOUSHIKI_KOUKAI || m === 'joushiki') tabs.push(['joushiki', '一般常識']);
+    return '<nav class="field">' + tabs.map(function (t) {
+      return '<button data-act="mode" data-m="' + t[0] + '" class="' + (m === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('') + '</nav>';
   }
 
   function hiList() {
@@ -230,6 +245,7 @@
     var cur = S.cur;
     if (!cur || cur.done) return;
     cur.done = true;
+    if (S.joushiki) { pickJoushiki(i); return; }
     stopTimer();
     var q = cur.q, c = q.choices[i], ok = c.ok;
     var sec = Math.max(1, Math.round((Date.now() - cur.t0) / 1000));
@@ -323,6 +339,7 @@
   }
 
   function next() {
+    if (S.joushiki) { nextJoushiki(); return; }
     if (S.i < S.plan.length - 1) { S.i++; showQuestion(false); return; }
     renderResult();
   }
@@ -350,6 +367,141 @@
     window.scrollTo(0, 0);
   }
 
+  /* ==== 一般常識(2026-12-23) ====
+     4択・1回10問。目安時間のバーはない。前にまちがえた問題を先に出し、この回にまちがえた問題は最後にもう一度(1回ずつ)出す。
+     点数と記録は、はじめの10問だけでつける(まちがい直しは数えない)。 */
+  var jState = '';   // '' まだ / 'loading' / 'ready' / 'error'
+  function loadScript(src, ok, ng) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = function () { s.remove(); ng(); };
+    document.head.appendChild(s);
+  }
+  // core/joushiki.js → joushiki/ の問題、の順に読みこむ。終わったら(ほかの画面に移っていなければ)一覧を出す
+  function loadJoushiki() {
+    if (jState) return;   // 失敗したときは、勝手にやり直さず「もう一度読みこむ」ボタンを出す
+    jState = 'loading';
+    var end = function (st) { jState = st; if (!S && mode() === 'joushiki') renderHome(); };
+    var ng = function () { end('error'); };
+    var files = function (i) {
+      var list = SPI.joushiki.FILES;
+      if (i >= list.length) { end('ready'); return; }
+      loadScript(list[i], function () { files(i + 1); }, ng);
+    };
+    if (SPI.joushiki) files(0);
+    else loadScript('core/joushiki.js', function () { files(0); }, ng);
+  }
+
+  function renderJoushikiHome() {
+    loadJoushiki();
+    var h = '<header class="hero"><a href="' + PORTAL + '">← 数学演習室へ</a><h1>SPI <b>一般常識</b>ドリル</h1>' +
+      '<p>就職試験の一般常識の練習。1回10問の4択です。</p></header>' + fieldNav('joushiki') + '<div class="wrap">';
+    if (jState === 'ready') h += joushikiList();
+    else if (jState === 'error') h += '<p class="note">問題を読みこめませんでした。電波のよい所で、もう一度ためしてください。</p><button class="btn" data-act="jreload">もう一度読みこむ</button>';
+    else h += '<p class="note">問題を読みこんでいます…</p>';
+    app.innerHTML = h + '</div>';
+    window.scrollTo(0, 0);
+  }
+
+  function joushikiList() {
+    var JS = SPI.joushiki, day = today(), rec = SPI.joushikiStore.load(LS);
+    var h = ALL ? '<p class="note teacher">先生用の表示です(?all=1)。未確認・保留・期限切れの問題も出します(問題の右上に印)。</p>' : '';
+    var gs = JS.groups(ALL, day);
+    h += '<p class="note">' + (gs.length ? '単元を選んでください。まちがえた問題は、正解するまで、次の回にまた出ます。' : 'いま出せる問題はありません。') + '</p>';
+    gs.forEach(function (g) {
+      h += '<h2 class="fname">' + g.field.name + '</h2><ul class="units">';
+      g.units.forEach(function (u) {
+        var ids = JS.available(u, ALL, day).map(function (it) { return it.id; });
+        var n = SPI.joushikiStore.miss(LS, u.id).filter(function (id) { return ids.indexOf(id) >= 0; }).length;
+        h += '<li><button class="unit" data-act="jstart" data-u="' + u.id + '"><span><span class="nm">' + u.name + '</span>' +
+          (n ? '<br><span class="ty jmiss">まちがい直し ' + n + '問</span>' : '') + '</span>' +
+          '<span class="rec">' + recText(rec.units[u.id]) + '</span></button></li>';
+      });
+      h += '</ul>';
+    });
+    return h + '<p class="note" style="margin-top:14px">記録(正答/問題数・回数)は、このブラウザに保存されます。非言語・言語とは別に記録します。まちがい直しは数えません。</p>' + aiNote();
+  }
+
+  function startJoushiki(id, again) {
+    var JS = SPI.joushiki, st = SPI.joushikiStore, u = JS && JS.unitById[id];
+    if (!u) return;
+    var rng = SPI.rng();
+    var plan = JS.planSession(u, rng, { all: ALL, day: today(), miss: st.miss(LS, id), seen: st.recent(LS, id) });
+    if (!plan.length) return;
+    if (!again) history.pushState({ spi: 'q' }, '');
+    // redo: この回にまちがえた問題(results の番号)。at: まちがい直しの何問目か(はじめの10問のあいだは -1)
+    S = { joushiki: true, unit: u, rng: rng, plan: plan, i: 0, results: [], redo: [], at: -1 };
+    showJoushiki();
+  }
+
+  function showJoushiki() {
+    var JS = SPI.joushiki, redo = S.at >= 0;
+    var p = S.plan[redo ? S.redo[S.at] : S.i], q = JS.build(p.item, S.rng);
+    if (!redo) SPI.joushikiStore.seen(LS, S.unit.id, q.id, S.unit.items.length);
+    S.cur = { q: q, done: false };
+    var h = '<header class="top"><button class="back" data-act="quit">← やめる</button><div class="ttl">' + S.unit.name + '</div>' +
+      '<div class="cnt">' + (redo ? '直し ' + (S.at + 1) + ' / ' + S.redo.length : (S.i + 1) + ' / ' + S.plan.length) + '</div></header>' +
+      '<div class="wrap"><div class="meta"><span class="tag">' + q.name + '</span>' +
+      (redo ? '<span class="okw">まちがい直し</span>' : p.miss ? '<span class="okw">前にまちがえた問題</span>' : '') +
+      (ALL ? '<span class="qid">' + q.id + ' ' + JS.stateText(q.item, today()) + '</span>' : '') + '</div>' +
+      '<div class="qtext">' + q.text + (q.fig ? '<div class="zubox">' + q.fig + '</div>' : '') + '</div><ol class="choices">';
+    q.choices.forEach(function (c, i) {
+      h += '<li><button class="ch" data-act="pick" data-i="' + i + '"><b>' + JS.LETTERS[i] + '</b><span>' + c.label + '</span></button></li>';
+    });
+    app.innerHTML = h + '</ol><div id="fb"></div>' + qno(q) + '</div>';
+    window.scrollTo(0, 0);
+  }
+
+  function pickJoushiki(i) {
+    var q = S.cur.q, ok = q.choices[i].ok, redo = S.at >= 0, st = SPI.joushikiStore;
+    [].forEach.call(app.querySelectorAll('.ch'), function (b, k) {
+      b.disabled = true;
+      b.classList.add(k === q.answerIndex ? 'right' : k === i ? 'wrong' : 'dim');
+    });
+    if (redo) {
+      S.results[S.redo[S.at]].redo = ok;
+    } else {
+      st.answer(LS, S.unit.id, ok, today());
+      st.mark(LS, S.unit.id, q.id, ok);
+      S.results.push({ name: q.name, ok: ok, redo: null });
+      if (!ok) S.redo.push(S.i);
+      if (S.i === S.plan.length - 1) st.finish(LS, S.unit.id, today());
+    }
+    var toRedo = !redo && S.i === S.plan.length - 1 && S.redo.length > 0;
+    var last = redo ? S.at === S.redo.length - 1 : S.i === S.plan.length - 1 && !S.redo.length;
+    var h = '<div class="fb ' + (ok ? 'ok' : 'ng') + '"><h2>' + (ok ? '⭕ 正解!' : '✕ 不正解') + '</h2>' +
+      (ok ? '' : '<p class="ans">正解は <b>' + SPI.joushiki.LETTERS[q.answerIndex] + '</b> ' + q.choices[q.answerIndex].label + '</p>') +
+      '<div class="box sol"><h3>正解の理由</h3><div class="why">' + q.why + '</div></div>' +
+      (ok ? '' : '<p class="time">' + (redo ? '次に開いたときに、また出ます。' : 'この問題は、最後にもう一度出ます。') + '</p>') +
+      '<button class="btn" data-act="next">' + (toRedo ? 'まちがい直しへ(' + S.redo.length + '問)' : last ? '結果を見る' : '次の問題へ') + '</button></div>';
+    var fb = document.getElementById('fb');
+    fb.innerHTML = h;
+    setTimeout(function () { fb.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+
+  function nextJoushiki() {
+    if (S.at < 0 && S.i < S.plan.length - 1) { S.i++; showJoushiki(); return; }
+    if (S.at < S.redo.length - 1) { S.at++; showJoushiki(); return; }
+    resultJoushiki();
+  }
+
+  function resultJoushiki() {
+    var r = S.results, okN = r.filter(function (x) { return x.ok; }).length, okR = r.filter(function (x) { return x.redo; }).length;
+    var h = '<header class="top"><div class="ttl">' + S.unit.name + ' の結果</div></header><div class="wrap">' +
+      '<div class="score"><div class="big">' + okN + '<small> / ' + r.length + ' 問 正解</small></div>' +
+      '<div>' + (S.redo.length ? 'まちがい直し: ' + S.redo.length + '問中 ' + okR + '問 正解' : 'まちがいはありませんでした') + '</div></div><ul class="rlist">';
+    r.forEach(function (x, i) {
+      h += '<li><span class="mk ' + (x.ok ? 'o' : 'x') + '">' + (x.ok ? '⭕' : '✕') + '</span><span>' + (i + 1) + '. ' + x.name + '</span>' +
+        '<span class="sm">' + (x.redo === null ? '' : '直し ' + (x.redo ? '⭕' : '✕')) + '</span></li>';
+    });
+    h += '</ul>' + (S.redo.length ? '<p class="note" style="margin-top:14px">まちがえた問題は、次に開いたときにも出ます。</p>' : '') +
+      '<button class="btn" data-act="again">もう1回</button><button class="btn sub" data-act="home">単元の一覧へ</button></div>';
+    app.innerHTML = h;
+    S.cur = null;
+    window.scrollTo(0, 0);
+  }
+
   /* ---- ボタン ---- */
   app.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]');
@@ -357,9 +509,12 @@
     var act = b.getAttribute('data-act');
     if (act === 'start') startUnit(b.getAttribute('data-u'));
     else if (act === 'gstart') startGengo(b.getAttribute('data-u'));
+    else if (act === 'jstart') startJoushiki(b.getAttribute('data-u'));
+    else if (act === 'jreload') { jState = ''; renderHome(); }
     else if (act === 'mode') {
-      // 非言語・言語の切りかえ(「戻る」の履歴は増やさない)
-      history.replaceState(null, '', location.pathname + location.search + (b.getAttribute('data-m') === 'gengo' ? '#gengo' : ''));
+      // 非言語・言語・一般常識の切りかえ(「戻る」の履歴は増やさない)
+      var to = b.getAttribute('data-m');
+      history.replaceState(null, '', location.pathname + location.search + (to === 'hi' ? '' : '#' + to));
       renderHome();
     }
     else if (act === 'pick') pick(Number(b.getAttribute('data-i')));
@@ -367,7 +522,7 @@
     else if (act === 'okawari') okawari();
     else if (act === 'psg-open') openPassage(true);
     else if (act === 'psg-close') openPassage(false);
-    else if (act === 'again') { if (S.gengo) startGengo(S.unit.id, true); else startUnit(S.unit.id, true); }
+    else if (act === 'again') { if (S.joushiki) startJoushiki(S.unit.id, true); else if (S.gengo) startGengo(S.unit.id, true); else startUnit(S.unit.id, true); }
     else if (act === 'home') history.back();
     else if (act === 'quit') {
       if (confirm('やめますか?(答えた問題の記録は残ります)')) history.back();

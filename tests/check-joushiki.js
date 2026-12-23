@@ -1,0 +1,265 @@
+/* 一般常識のテスト: node tests/check-joushiki.js
+   問題の書き方(4択・正解が1つ・理由・出典・確認の記録・保留・期限)、計算問題の計算し直し、選択肢のまぜ方、
+   1回10問の組み方(前にまちがえた問題は5問まで先に)、出してはいけない問題が出ないこと、記録が非言語・言語と分かれていること、
+   「一般常識」を開いたときだけ読みこむことを確かめる。 */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+const RUNS = Number(process.env.RUNS || 1000);
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+function load(rel) { vm.runInThisContext(read(rel), { filename: rel }); }
+['core/rng.js', 'core/store.js', 'core/gengo.js', 'core/joushiki.js'].forEach(load);
+const SPI = globalThis.SPI, GG = SPI.gengo, JS = SPI.joushiki;
+JS.FILES.forEach(load);
+
+let fails = 0;
+const failMsgs = {};
+function fail(where, msg) { fails++; const k = where + ': ' + msg; failMsgs[k] = (failMsgs[k] || 0) + 1; }
+const BAD = /NaN|undefined|Infinity|null|\[object/;
+const str = (x) => typeof x === 'string' && x.trim().length > 0;
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
+const TODAY = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+function memStorage() {
+  const m = {};
+  return { _m: m, getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+}
+
+// 先生と決めた問題の数(2026-12-23 承認)。単元を足したら、ここにも足す
+const EXPECT = {
+  chiri: {
+    forms: { 1: 8, 2: 3, 3: 4, 4: 5 },
+    themes: { 緯度と経度: 2, 時差: 2, 縮尺: 2, 等高線と地図記号: 4, 六大陸と三大洋: 2, 世界の国と首都: 2, 世界の気候: 2, 日本の端の島: 1, '日本の地形・気候・海流': 2, 工業地域: 1 }
+  }
+};
+const count = (list, f) => list.reduce((o, x) => { o[f(x)] = (o[f(x)] || 0) + 1; return o; }, {});
+const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/* ---- 計算問題: 問題文に出てくる数から、別の方法(1時間ずつもどす・1cmずつ足す・線を1本ずつ数える)で計算し直す ---- */
+function hourText(day, h) { return '1月' + day + '日 ' + (h < 12 ? '午前' + h : '午後' + (h - 12)) + '時'; }
+function recalc(c) {
+  if (c.type === 'jisa') {
+    let lon = c.from, day = c.day, h = c.hour;
+    while (lon > c.to) { lon -= 15; h--; if (h < 0) { h = 23; day--; } }
+    return { ans: hourText(day, h), need: ['東経' + c.from + '度', (c.to < 0 ? '西経' : '東経') + Math.abs(c.to) + '度', hourText(c.day, c.hour).replace(' ', '')] };
+  }
+  const man = { 25000: '2万5千分の1', 50000: '5万分の1' };
+  if (c.type === 'jissai') { let cm = 0; for (let i = 0; i < c.cm; i++) cm += c.bunbo; return { ans: cm / 100 / 1000 + 'km', need: [man[c.bunbo], c.cm + 'cm'] }; }
+  if (c.type === 'chizu') { let n = 0; for (let r = c.km * 1000 * 100; r > 0; r -= c.bunbo) n++; return { ans: n + 'cm', need: [man[c.bunbo], c.km + 'km'] }; }
+  if (c.type === 'toukousen') { let m = c.from; for (let i = 0; i < c.n; i++) m += c.step; return { ans: m + 'm', need: ['2万5千分の1'], top: c.top }; }
+  return null;
+}
+
+/* ---- 1. 問題の書き方 ---- */
+const ids = {}, rows = [];
+GG.units.forEach((u) => { if (JS.unitById[u.id]) fail(u.id, '言語と単元の ID が同じ'); });
+JS.units.forEach((u) => {
+  const ex = EXPECT[u.id];
+  if (!ex) fail(u.id, 'EXPECT に問題の数がない');
+  else {
+    if (!same(count(u.items, (it) => it.form), ex.forms)) fail(u.id, '形ごとの数がちがう ' + JSON.stringify(count(u.items, (it) => it.form)));
+    if (!same(count(u.items, (it) => it.theme), ex.themes)) fail(u.id, '範囲ごとの数がちがう ' + JSON.stringify(count(u.items, (it) => it.theme)));
+  }
+  const qs = {};
+  u.items.forEach((it) => {
+    const w = it.id || u.id;
+    if (!new RegExp('^' + u.id + '-\\d{3}$').test(it.id)) fail(w, '番号の形がちがう');
+    if (ids[it.id]) fail(w, '番号が重なっている');
+    ids[it.id] = 1;
+    if (!u.formByNo[it.form]) fail(w, '形の番号がちがう');
+    if (![it.q, it.ans, it.why, it.theme].every(str)) fail(w, '問題文・正解・理由・範囲のどれかがない');
+    if (BAD.test([it.q, it.ans, it.why, it.fig || ''].join())) fail(w, 'NaN・undefined などがある');
+    if (it.why.length > 72) fail(w, '理由が長い(' + it.why.length + '字。スマホで2〜3行まで)');
+    const key = it.q + (it.fig || '');
+    if (qs[key]) fail(w, '同じ問題がある: ' + qs[key]);
+    qs[key] = it.id;
+    // 4択・重なりなし・ちがう理由のメモ
+    const labels = [it.ans].concat(it.others.map((o) => o[0]));
+    if (labels.length !== 4) fail(w, '選択肢が4つでない');
+    if (new Set(labels.map((s) => s.replace(/\s/g, ''))).size !== labels.length) fail(w, '選択肢が重なっている');
+    if (!it.others.every((o) => str(o[0]) && str(o[1]))) fail(w, 'ほかの選択肢の、ちがう理由がない');
+    labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
+    // 理由に正解の言葉がある
+    it.ans.split(/ ― |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
+      if (it.form !== 3 && it.id !== 'chiri-008' && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
+    });
+    // 出典
+    if (!Array.isArray(it.src) || !it.src.length || !it.src.every((s) => str(s[0]) && /^https?:\/\//.test(s[1]) && str(s[2]))) fail(w, '出典(名前・URL・確かめた内容)がない');
+    if (!DATE.test(it.srcDay || '')) fail(w, '出典を見た日がない');
+    // 確認の記録と保留(言語と同じ決まり)
+    if (!it.checked || typeof it.checked !== 'object') fail(w, '確認の記録の欄がない');
+    else Object.keys(it.checked).forEach((k) => {
+      if (!GG.KAKUNIN.some((x) => x[0] === k)) fail(w, '確認の記録の種類がちがう: ' + k);
+      if (!DATE.test(it.checked[k])) fail(w, '確認の記録の日付がちがう');
+    });
+    if ('horyu' in it && !str(it.horyu)) fail(w, '保留の理由がない');
+    if (it.horyu && Object.keys(it.checked || {}).length) fail(w, '保留なのに確認の記録がある');
+    // いつの情報か・期限
+    if ('until' in it && !DATE.test(it.until)) fail(w, '期限の日付の形がちがう');
+    if (it.until && !str(it.asOf)) fail(w, '期限があるのに、いつの情報かがない');
+    if (it.theme === '世界の国と首都') {
+      if (!str(it.asOf)) fail(w, '首都の問題に、いつの情報かがない');
+      if (it.until) fail(w, '首都の問題には期限を付けない(2026-12-23 先生の指示)');
+    }
+    // 図
+    if (u.formByNo[it.form].name === '図を見て答える' && !it.fig) fail(w, '図がない');
+    if (it.fig) {
+      const lab = (it.fig.match(/aria-label="([^"]*)"/) || [])[1];
+      if (!/^<svg class="zu" viewBox="0 0 \d+ \d+" role="img"/.test(it.fig) || !lab) fail(w, '図の書き方がちがう');
+      if (lab && lab.includes(it.ans)) fail(w, '図の説明に正解が書いてある');
+      if (/#[0-9a-f]{3,6}\b|(fill|stroke)="/i.test(it.fig)) fail(w, '図に色が直接書いてある(暗い表示で読めない)');
+    }
+    // 計算し直し
+    if (u.formByNo[it.form].name === '計算' && !it.calc) fail(w, '計算の数がない');
+    if (it.calc) {
+      const r = recalc(it.calc);
+      if (!r) fail(w, '計算の種類がちがう');
+      else {
+        if (r.ans !== it.ans) fail(w, '計算し直した答えとちがう: ' + r.ans);
+        r.need.forEach((s) => { if (!it.q.includes(s)) fail(w, '問題文に計算の数がない: ' + s); });
+      }
+    }
+  });
+  rows.push({ 単元: u.name, 全部: u.items.length, 生徒に出る: JS.available(u, false, TODAY).length,
+    未確認: u.items.filter((it) => !it.horyu && !GG.kakuninNames(it).length).length, 保留: u.items.filter((it) => it.horyu).length,
+    期限切れ: u.items.filter((it) => JS.isExpired(it, TODAY)).length, 期限のある問題: u.items.filter((it) => it.until).length });
+});
+// 等高線の図: 200m の線から山頂までの線の数と、A のある線が、計算の数と合っているか
+(function () {
+  const it = JS.unitById.chiri.items.find((x) => x.calc && x.calc.type === 'toukousen');
+  const el = [...it.fig.matchAll(/<ellipse class="(z[ks])" cx="([\d.]+)" cy="([\d.]+)" rx="([\d.]+)" ry="([\d.]+)"/g)].map((m) => [m[1]].concat(m.slice(2).map(Number)));
+  const [ax, ay] = it.fig.match(/<circle class="zd" cx="([\d.]+)" cy="([\d.]+)" r="4"/).slice(1).map(Number);
+  if (el.length !== Math.floor((it.calc.top - it.calc.from) / it.calc.step) + 1) fail(it.id, '等高線の数が山頂の高さと合わない');
+  el.forEach((x, i) => {
+    if ((x[0] === 'zk') !== ((it.calc.from + i * it.calc.step) % 50 === 0)) fail(it.id, '太い線の場所がちがう');
+    const on = Math.abs(((ax - x[1]) / x[3]) ** 2 + ((ay - x[2]) / x[4]) ** 2 - 1) < 0.02;
+    if (on !== (i === it.calc.n)) fail(it.id, 'A が ' + it.calc.n + ' 本目の線の上にない');
+  });
+})();
+
+/* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */
+JS.units.forEach((u) => u.items.forEach((it) => {
+  const pos = [0, 0, 0, 0], N = RUNS * 2;
+  for (let s = 1; s <= N; s++) {
+    const q = JS.build(it, SPI.rng(s));
+    const ok = q.choices.filter((c) => c.ok);
+    if (q.choices.length !== 4 || ok.length !== 1 || ok[0].text !== it.ans || !q.choices[q.answerIndex].ok) fail(it.id, '正解の選択肢がちがう');
+    if (new Set(q.choices.map((c) => c.text)).size !== 4) fail(it.id, '画面の選択肢が重なっている');
+    pos[q.answerIndex]++;
+  }
+  pos.forEach((n, i) => { if (n / N < 0.2 || n / N > 0.3) fail(it.id, JS.LETTERS[i] + ' の位置が ' + (100 * n / N).toFixed(1) + '%'); });
+}));
+
+/* ---- 3. 1回10問の組み方。ためし用の単元(20問。形は4つ)を使う ---- */
+const mk = (n, f) => Array.from({ length: n }, (_, i) => Object.assign({ id: 'tameshi-' + String(i + 1).padStart(3, '0'), form: i % 4 + 1, checked: { ai: '2026-12-23' } }, f ? f(i) : {}));
+const T = (items) => ({ id: 'tameshi', items: items, forms: [1, 2, 3, 4].map((f) => ({ form: f, name: String(f) })) });
+const idsOf = (a, b) => mk(20).slice(a, b).map((it) => it.id);
+const plan = (items, opt, s) => JS.planSession(T(items), SPI.rng(s), Object.assign({ day: TODAY }, opt));
+for (let s = 1; s <= RUNS; s++) {
+  const chk = (name, p, n, missN) => {
+    if (p.length !== n) fail(name, p.length + '問になった(' + n + '問のはず)');
+    if (new Set(p.map((x) => x.item.id)).size !== p.length) fail(name, '同じ問題が2回出た');
+    const m = p.map((x) => x.miss);
+    if (m.filter(Boolean).length !== missN) fail(name, '前にまちがえた問題が ' + m.filter(Boolean).length + '問(' + missN + '問のはず)');
+    if (m.lastIndexOf(true) >= missN) fail(name, '前にまちがえた問題が先に出ていない');
+  };
+  let p = plan(mk(20), {}, s);
+  chk('はじめて', p, 10, 0);
+  if (Math.min(...[1, 2, 3, 4].map((f) => p.filter((x) => x.item.form === f).length)) < 2) fail('はじめて', '形がかたよった');
+  // 10問出して3問まちがい → 3問が先、残り7問は全部まだ出していない問題
+  p = plan(mk(20), { seen: idsOf(0, 10), miss: idsOf(2, 5) }, s);
+  chk('まちがい3問', p, 10, 3);
+  if (p.slice(0, 3).map((x) => x.item.id).join() !== idsOf(2, 5).join()) fail('まちがい3問', '古いものから出ていない');
+  if (p.slice(3).some((x) => idsOf(0, 10).includes(x.item.id))) fail('まちがい3問', 'まだ出していない問題があるのに、出した問題を選んだ');
+  // まちがい8問でも、先に出すのは5問まで
+  p = plan(mk(20), { seen: idsOf(0, 10), miss: idsOf(0, 8) }, s);
+  chk('まちがい8問', p, 10, 5);
+  // 全部出したあと: 最近出した10問は選ばない
+  p = plan(mk(20), { seen: idsOf(0, 20), miss: [] }, s);
+  chk('全部出したあと', p, 10, 0);
+  if (p.some((x) => idsOf(10, 20).includes(x.item.id))) fail('全部出したあと', '最近出した問題を選んだ');
+  // 足りないとき: 5問をこえてよい(20問中17問まちがい → まちがい以外は3問しかない)
+  p = plan(mk(20), { seen: idsOf(0, 17), miss: idsOf(0, 17) }, s);
+  chk('まちがい17問', p, 10, 7);
+  // 問題が10問ない単元
+  chk('6問の単元', plan(mk(6), { seen: idsOf(0, 6), miss: idsOf(0, 1) }, s), 6, 1);
+  // 未確認・保留・期限切れは出ない(まちがいの記録に残っていても出ない)
+  const bad = mk(20, (i) => (i < 3 ? { checked: {} } : i < 6 ? { horyu: '理由' } : i < 9 ? { until: '2020-03-31' } : i < 11 ? { until: TODAY } : {}));
+  p = plan(bad, { miss: idsOf(0, 9) }, s);
+  chk('出せない問題', p, 10, 0);
+  if (p.some((x) => idsOf(0, 9).includes(x.item.id))) fail('出せない問題', '未確認・保留・期限切れの問題が出た');
+  if (s === 1) {
+    if (JS.available(T(bad), false, TODAY).length !== 11) fail('期限', '期限の日の当日に出ていない');
+    if (JS.available(T(bad), false, '2999-01-01').length !== 9) fail('期限', '期限を過ぎた問題が残っている');
+    if (JS.available(T(bad), true, TODAY).length !== 20) fail('先生用', '?all=1 で全部の問題が出ていない');
+  }
+}
+// 本物の単元で、記録を付けながら続けて解く(3問に1問まちがえる): 出せない問題が出ない、先に出すのは5問まで
+JS.units.forEach((u) => {
+  const pool = JS.available(u, false, TODAY).map((it) => it.id), ls = memStorage(), st = SPI.joushikiStore;
+  if (!pool.length) return;
+  for (let s = 1; s <= RUNS; s++) {
+    const p = JS.planSession(u, SPI.rng(s), { day: TODAY, miss: st.miss(ls, u.id), seen: st.recent(ls, u.id) });
+    const m = p.filter((x) => x.miss).length;
+    if (p.length !== Math.min(10, pool.length)) fail(u.id, '1回の問題の数がちがう');
+    if (m > JS.MISS_MAX && pool.length - st.miss(ls, u.id).length >= 10 + JS.MISS_MAX) fail(u.id, '前にまちがえた問題が5問をこえた');
+    p.forEach((x, i) => {
+      if (!pool.includes(x.item.id)) fail(u.id, '出してはいけない問題が出た: ' + x.item.id);
+      st.seen(ls, u.id, x.item.id, u.items.length);
+      st.mark(ls, u.id, x.item.id, (i + s) % 3 !== 0);
+    });
+  }
+});
+// 問題のない単元・分野は一覧に出ない
+(function () {
+  JS.units.push({ id: 'kara', field: 'rika', name: 'から', forms: [], items: mk(3, () => ({ horyu: '理由' })) });
+  const g = JS.groups(false, TODAY);
+  if (g.some((x) => x.field.id === 'rika')) fail('一覧', '出せる問題のない単元が出ている');
+  if (g.some((x) => !x.units.length)) fail('一覧', '単元のない分野が出ている');
+  JS.units.pop();
+})();
+
+/* ---- 4. 記録(非言語・言語と分ける) ---- */
+(function () {
+  const st = SPI.joushikiStore, ls = memStorage();
+  if (SPI.JOUSHIKI_STORE_KEY !== 'spi-drill-joushiki-records' || st.key !== SPI.JOUSHIKI_STORE_KEY) fail('記録', '一般常識の保存名がちがう');
+  if (SPI.STORE_KEY !== 'spi-drill-records' || SPI.GENGO_STORE_KEY !== 'spi-drill-gengo-records') fail('記録', '非言語・言語の保存名が変わっている');
+  st.answer(ls, 'chiri', true, '2026-12-23'); st.answer(ls, 'chiri', false, '2026-12-23'); st.finish(ls, 'chiri', '2026-12-23');
+  const u = st.load(ls).units.chiri;
+  if (u.asked !== 2 || u.correct !== 1 || u.plays !== 1) fail('記録', '回数・正答数が合わない');
+  ['a', 'b', 'c'].forEach((id) => st.mark(ls, 'chiri', id, false));
+  st.mark(ls, 'chiri', 'a', false);
+  if (st.miss(ls, 'chiri').join() !== 'b,c,a') fail('記録', 'まちがえた問題の覚え方がちがう');
+  st.mark(ls, 'chiri', 'c', true); st.mark(ls, 'chiri', 'x', true);
+  if (st.miss(ls, 'chiri').join() !== 'b,a') fail('記録', '正解した問題が消えていない');
+  if (Object.keys(ls._m).join() !== SPI.JOUSHIKI_STORE_KEY) fail('記録', 'ほかの保存名に書いた: ' + Object.keys(ls._m).join());
+  const ls2 = memStorage();
+  ls2.setItem(SPI.JOUSHIKI_STORE_KEY, '{こわれている');
+  if (st.miss(ls2, 'chiri').length || ls2.getItem(SPI.JOUSHIKI_STORE_KEY + '_broken') !== '{こわれている') fail('記録', 'こわれた記録を取っておいていない');
+})();
+
+/* ---- 5. ファイルと読みこみ ---- */
+(function () {
+  const files = [];
+  fs.readdirSync(path.join(ROOT, 'joushiki')).forEach((dir) => fs.readdirSync(path.join(ROOT, 'joushiki', dir)).forEach((f) => files.push('joushiki/' + dir + '/' + f)));
+  if (files.sort().join() !== JS.FILES.slice().sort().join()) fail('ファイル', 'joushiki/ のファイルと core/joushiki.js の FILES がちがう');
+  JS.units.forEach((u) => { if (!JS.FILES.includes('joushiki/' + u.field + '/' + u.id + '.js')) fail('ファイル', u.id + ' の置き場所が分野とちがう'); });
+  if (/joushiki/.test(read('index.html'))) fail('index.html', '一般常識を最初から読みこんでいる(開いたときだけ読みこむ)');
+  const app = read('core/app.js'), sw = app.match(/JOUSHIKI_KOUKAI = (true|false);/g) || [];
+  if (sw.length !== 1) fail('core/app.js', '公開の切りかえ(JOUSHIKI_KOUKAI)が1か所でない');
+  else console.log('「一般常識」のタブ: ' + (/true/.test(sw[0]) ? '全員に見える(公開中)' : '試作中(index.html#joushiki で開いたときだけ)'));
+  if (!app.includes("loadScript('core/joushiki.js'")) fail('core/app.js', 'core/joushiki.js を読みこんでいない');
+})();
+
+/* ---- 結果 ---- */
+console.log('一般常識(種 1〜' + RUNS + ')');
+console.table(rows);
+if (fails) {
+  console.log('\n失敗 ' + fails + ' 件:');
+  Object.keys(failMsgs).slice(0, 60).forEach((k) => console.log('  ✗ ' + k + (failMsgs[k] > 1 ? ' ×' + failMsgs[k] : '')));
+  process.exit(1);
+}
+console.log('\nすべて合格');

@@ -1,4 +1,4 @@
-/* 言語の問題に、確認の記録を付ける(2026-12-22 先生の指示で、だれが確かめたかを3種類に分けた)。
+/* 言語と一般常識の問題に、確認の記録を付ける(2026-12-22 先生の指示で、だれが確かめたかを3種類に分けた)。
    使い方(はじめに種類を書く):
      node tools/kakunin.js --ai      douigo 1-5,8 12      … AIが確認
      node tools/kakunin.js --tantou  nigo 3 6 choubun 6   … 担当者が確認(先生が「見た」と伝えた問題だけ)
@@ -10,12 +10,13 @@
    - 記録には付けた日が入る: checked: { ai: '2026-12-22', tantou: '2026-12-25' }。1問に2つ以上付いてよい。
    - どれか1つの記録があり、保留でない問題が、生徒に出る(core/gengo.js の GG.isOpen)。
    - 保留の問題には記録を付けられない。問題を直したら、前の記録は使えないので付け直す(--horyu か --torikesi で消す)。
-   gengo/<番号>-<単元ID>.js の「id: '…', checked: {…}, horyu: '…',」の所だけを書きかえる。 */
+   gengo/<番号>-<単元ID>.js と joushiki/<分野>/<単元ID>.js の「id: '…', checked: {…}, horyu: '…',」の所だけを書きかえる。
+   一般常識も同じ使い方(例: node tools/kakunin.js --ai chiri 1-20。2026-12-23)。 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
-const DIR = path.join(__dirname, '..', 'gengo');
+const ROOT = path.join(__dirname, '..');
 const NAMES = { ai: 'AIが確認', tantou: '担当者が確認', kokugo: '国語科が確認' };
 const USAGE = '使い方: node tools/kakunin.js --ai|--tantou|--kokugo [--torikesi] douigo 1-5,8 12\n' +
   '        node tools/kakunin.js --horyu \'理由\' douigo 33 / --kaijo douigo 33';
@@ -54,13 +55,18 @@ if (!ids.length) stop('問題の番号がありません。');
 
 const d = new Date();
 const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const files = fs.readdirSync(DIR).filter((f) => /^\d\d-[a-z]+\.js$/.test(f)).sort();
+const JDIR = path.join(ROOT, 'joushiki');
+const files = fs.readdirSync(path.join(ROOT, 'gengo')).filter((f) => /^\d\d-[a-z]+\.js$/.test(f)).sort().map((f) => 'gengo/' + f);
+if (fs.existsSync(JDIR)) fs.readdirSync(JDIR).sort().forEach((d) => {
+  if (fs.statSync(path.join(JDIR, d)).isDirectory()) fs.readdirSync(path.join(JDIR, d)).filter((f) => /^[a-z]+\.js$/.test(f)).sort().forEach((f) => files.push('joushiki/' + d + '/' + f));
+});
+const unitOf = (f) => f.replace(/^.*\//, '').replace(/^\d\d-|\.js$/g, '');
 const HEAD = (id) => new RegExp("(\\{ id: '" + id + "', )checked: \\{([^}]*)\\},( horyu: '[^']*',)?");
 const show = (c) => { const k = Object.keys(NAMES).filter((x) => c[x]); return k.length ? '{ ' + k.map((x) => x + ": '" + c[x] + "'").join(', ') + ' }' : '{}'; };
 const changed = [], same = [], held = [], missing = [], src = {};
 ids.forEach((id) => {
-  const f = files.find((x) => x.replace(/^\d\d-|\.js$/g, '') === id.replace(/-\d+$/, ''));
-  if (f && !(f in src)) src[f] = fs.readFileSync(path.join(DIR, f), 'utf8');
+  const f = files.find((x) => unitOf(x) === id.replace(/-\d+$/, ''));
+  if (f && !(f in src)) src[f] = fs.readFileSync(path.join(ROOT, f), 'utf8');
   const m = f && src[f].match(HEAD(id));
   if (!m) { missing.push(id); return; }
   let c = {}, h = m[3] || '';
@@ -75,7 +81,7 @@ ids.forEach((id) => {
   src[f] = src[f].replace(m[0], () => to);
   changed.push(id);
 });
-if (changed.length) Object.keys(src).forEach((f) => fs.writeFileSync(path.join(DIR, f), src[f], 'utf8'));
+if (changed.length) Object.keys(src).forEach((f) => fs.writeFileSync(path.join(ROOT, f), src[f], 'utf8'));
 
 const what = mode === 'horyu' ? '保留にした' : mode === 'kaijo' ? '保留を外した' : '「' + NAMES[mode] + '」の記録を' + (undo ? '取り消した' : '付けた');
 console.log(what + ': ' + (changed.join(' ') || 'なし') + '(' + changed.length + ')');
@@ -84,8 +90,8 @@ if (held.length) { console.log('保留なので記録を付けなかった: ' + 
 if (missing.length) { console.log('見つからない番号: ' + missing.join(' ')); process.exitCode = 1; }
 // 単元ごとの数(長文は文章の数)
 console.table(files.map((f) => {
-  const row = { 単元: f.replace(/^\d\d-|\.js$/g, ''), 全部: 0, AIが確認: 0, 担当者が確認: 0, 国語科が確認: 0, 保留: 0, 生徒に出る: 0 };
-  fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\{ id: '[a-z]+-\d{3}', checked: \{([^}]*)\},( horyu: ')?/g, (_, c, h) => {
+  const row = { 単元: unitOf(f), 全部: 0, AIが確認: 0, 担当者が確認: 0, 国語科が確認: 0, 保留: 0, 生徒に出る: 0 };
+  fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\{ id: '[a-z]+-\d{3}', checked: \{([^}]*)\},( horyu: ')?/g, (_, c, h) => {
     row.全部++;
     Object.keys(NAMES).forEach((k) => { if (c.indexOf(k + ':') >= 0) row[NAMES[k]]++; });
     if (h) row.保留++; else if (c.trim()) row.生徒に出る++;

@@ -225,7 +225,7 @@
   var links = '<p class="glinks noprint">言語の確認: ' + GG.units.filter(function (u) { return u.items.length; }).map(function (u) {
     return '<a href="?gengo=' + u.id + '">' + u.no + ' ' + u.name + '</a>';
   }).join('') + '<a href="?gengo=hyoushi">表紙と一覧</a><a href="?gengo=all">7単元をまとめて印刷</a><a href="?gengo=all&shibori=1">要確認と抜き取りだけ(国語科へ)</a><a href="?gengo=nukitori">抜き取りの一覧(担当者用)</a>' +
-    (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '</p>';
+    (qs.get('gengo') ? '<a href="review.html">非言語の確認へ</a>' : '') + '<a href="review-joushiki.html">一般常識の確認へ</a></p>';
   document.querySelector('#app .wrap').insertAdjacentHTML('afterbegin', links);
 
   var gid = qs.get('gengo');

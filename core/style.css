@@ -221,3 +221,19 @@ u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underlin
 /* 言語の問題番号(右下に小さく。生徒が番号を伝えるため。2026-12-19) */
 .qno { text-align: right; font-size: 11px; color: var(--sub); opacity: .75; margin: 14px 2px 0; letter-spacing: .02em; }
 .ainote { font-size: 11px; line-height: 1.6; color: var(--sub); margin: 6px 2px 0; }
+
+/* ---- 一般常識(2026-12-23) ---- */
+.fname { font-size: 15px; margin: 18px 0 8px; padding-left: 8px; border-left: 4px solid var(--accent); }
+.unit .jmiss { color: var(--ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 10px; font-weight: 700; }
+/* 図(SVG)。色は変数だけで決める(暗い表示でも読めるように) */
+.zubox { margin: 8px 0 2px; }
+.zu { display: block; width: 100%; max-width: 340px; margin: 0 auto; }
+.zu text { fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.zu text.zb { font-size: 17px; font-weight: 700; }
+.zu .zl { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }   /* 地図記号の線 */
+.zu .zs { fill: none; stroke: var(--sub); stroke-width: 1.2; }    /* 主曲線 */
+.zu .zk { fill: none; stroke: var(--ink); stroke-width: 2.8; }    /* 計曲線 */
+.zu .zd { fill: var(--accent); }                                  /* 地点の点 */
+.zu .zg { stroke: var(--line); stroke-width: 1; }                 /* 目もりの線 */
+.zu .zr { fill: var(--bar); fill-opacity: .75; }                  /* 降水量の棒 */
+.zu .zt { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }   /* 気温の折れ線 */
