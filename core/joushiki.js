@@ -30,6 +30,9 @@
     'joushiki/shakai/sekaishi.js',
     'joushiki/shakai/seiji.js',
     'joushiki/shakai/keizai.js',
+    'joushiki/eigo/hatsuon.js',
+    'joushiki/eigo/eitango.js',
+    'joushiki/eigo/gairaigo.js',
     'joushiki/rika/butsuri.js',
     'joushiki/rika/kagaku.js',
     'joushiki/rika/seibutsu.js',
@@ -115,13 +118,29 @@
         .replace(/[⁰¹²³⁴-⁹⁺⁻]+/g, function (x) { return '<sup>' + x.replace(/./g, function (c) { return UE2.charAt(UE.indexOf(c)); }) + '</sup>'; }) + '</span>';
     });
   };
-  // 生徒に見える文を HTML にする。式と単位を直すのは理科だけ
-  JS.html = function (u, s) { return u.field === 'rika' ? JS.shiki(GG.esc(s)) : GG.esc(s); };
+  // 英語の表示(2026-12-24 英語で足した)。英語のまとまりを lang="en" にし、ho・〔tel〕・part-time・発音記号が行の境目で分かれないようにする。
+  // 〔 〕は下線(b〔oo〕k のように、語の一部でもよい)。kakko が true の形(強く読む所)では、〔 〕をそのまま出して太字にする。h は、esc したあとの文
+  JS.eigo = function (h, kakko) {
+    return h.replace(/&[a-z0-9#]+;|[A-Za-z0-9 .,!?'’$:;/()\-・〔〕\u00C0-\u02FF\u0370-\u03FF]+/g, function (s) {
+      if (s.charAt(0) === '&' || !/[A-Za-zæð\u0111-\u03FF]/.test(s)) return s;
+      var m = s.match(/^([\s)〕・,.:]*)([\s\S]*?)([\s(〔・,:]*)$/);   // 前後の空白・かっこ・「・」は、日本語の側に残す
+      return m[1] + '<span lang="en" class="en">' + m[2].replace(/[^ ]+/g, function (t) {
+        return /[\-・/〔(]/.test(t) && t.split('〔').length === t.split('〕').length ? '<span class="ew' + (/\/.+\//.test(t) ? ' ipa' : '') + '">' + t + '</span>' : t;
+      }) + '</span>' + m[3];
+    }).replace(/〔([^〔〕]*)〕/g, kakko ? '<strong class="ac">〔$1〕</strong>' : '<u class="gu">$1</u>')
+      .replace(/\( +\)/g, '<span class="ew">(　　)</span>').replace(/\n/g, '<br>');
+  };
+  // 生徒に見える文を HTML にする。式と単位を直すのは理科だけ、英語の表示は英語だけ
+  JS.html = function (u, s, it) {
+    if (u.field === 'eigo') return JS.eigo(GG.esc(s), !!(it && u.formByNo[it.form].kakko));
+    return u.field === 'rika' ? JS.shiki(GG.esc(s)) : GG.esc(s);
+  };
 
   // 問題文の HTML。形に問いの文(ask)があるとき(国語)は、「問いの文」と「例文」の2行にし、例文の〔 〕を下線にする。
   // 1問だけ問いの文がちがうときは、その問題の ask を使う(2026-12-24 熟語・四字熟語で足した)
   JS.textHtml = function (u, item) {
     var ask = item.ask || u.formByNo[item.form].ask;
+    if (u.field === 'eigo') return ask ? '<span class="gi">' + JS.html(u, ask, item) + '</span><span class="gx">' + JS.html(u, item.q, item) + '</span>' : JS.html(u, item.q, item);
     return ask ? '<span class="gi">' + GG.esc(ask) + '</span><span class="gx">' + GG.mark(GG.esc(item.q)) + '</span>' : JS.html(u, item.q);
   };
 
@@ -134,9 +153,9 @@
     labels.splice(k, 0, item.ans);
     return {
       id: item.id, unit: item.unit, form: item.form, item: item, name: u.formByNo[item.form].name,
-      text: JS.textHtml(u, item), reibun: !!u.formByNo[item.form].ask, fig: item.fig || '',
-      choices: labels.map(function (l, i) { return { label: JS.html(u, l), text: l, ok: i === k }; }),
-      answerIndex: k, why: JS.html(u, item.why)
+      text: JS.textHtml(u, item), reibun: !!(item.ask || u.formByNo[item.form].ask), fig: item.fig || '',
+      choices: labels.map(function (l, i) { return { label: JS.html(u, l, item), text: l, ok: i === k }; }),
+      answerIndex: k, why: JS.html(u, item.why, item)
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

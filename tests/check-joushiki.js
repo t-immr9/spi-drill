@@ -77,6 +77,18 @@ const EXPECT = {
     forms: { 1: 47, 2: 10, 3: 2, 4: 3 },
     themes: { 経済のしくみ: 14, お金と税: 12, 働くことと消費者: 14, 社会保障: 6, 国際: 16 }
   },
+  hatsuon: {
+    forms: { 1: 14, 2: 10, 3: 16 },
+    themes: { 母音: 15, 子音と読まない文字: 9, 強く読む所: 16 }
+  },
+  eitango: {
+    forms: { 1: 30, 2: 6, 3: 9, 4: 13, 5: 17 },
+    themes: { 英語から日本語: 15, 日本語から英語: 15, なかまはずれ: 6, 同じ意味: 9, '反対の意味・組': 13, 語の形の変化: 17 }
+  },
+  gairaigo: {
+    forms: { 1: 18, 2: 10, 3: 12, 4: 17 },
+    themes: { 外来語: 18, 時事の言葉: 10, 掲示: 12, ことわざ: 17 }
+  },
   butsuri: {
     forms: { 1: 14, 2: 19, 3: 19, 4: 8 },
     themes: { 光と音: 12, 力と圧力: 12, 運動とエネルギー: 14, 電気と磁気: 22 }
@@ -99,6 +111,16 @@ const KUMITATE = ['似た意味の字を重ねる', '反対の意味の字を重
 const HINSHI = ['動詞', '形容詞', '形容動詞', '名詞', '副詞', '連体詞', '接続詞', '感動詞', '助詞', '助動詞'];   // 品詞と言葉のきまり 形1・形2 の選択肢
 // 俳句・短歌・文学史 形1: 句の作者(なくなって70年以上たった人だけ)と、季節ごとの問題の数
 const HAIJIN = ['松尾芭蕉', '与謝蕪村', '小林一茶', '正岡子規', '夏目漱石'], KISETSU = { 春: 4, 夏: 3, 秋: 4, 冬: 3 };
+// 英語(2026-12-24): 下線・音節の印を取った文 / 半角2字を1字と数えた長さ / 語としてふくむか(英語は、語の一部だけ同じときは数えない)
+const bare = (t) => t.replace(/[〔〕・]/g, '');
+const haba = (t) => [...t].reduce((n, c) => n + (c.charCodeAt(0) < 0x300 || /[θˈˌː]/.test(c) ? 0.5 : 1), 0);
+const fukumu = (text, w) => (/[A-Za-z]/.test(w) ? new RegExp('(^|[^A-Za-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z])', 'i').test(text) : text.includes(w));
+// 画面の HTML のうち、lang="en" の外にある文字
+function enSoto(g) {
+  const st = []; let out = '';
+  g.replace(/<(\/?)(\w+)([^>]*)>|&[a-z]+;|[^<&]/g, (t, end, tag, attr) => { if (tag) { if (end) st.pop(); else st.push(/lang="en"/.test(attr)); } else if (t.length === 1 && !st.includes(true)) out += t; return ''; });
+  return out;
+}
 // 熟語・ことわざの単元: 例文の下線の中の□に、言葉を入れた形
 const sen1 = (it) => (it.q.match(/〔([^〔〕]+)〕/) || ['', ''])[1];
 const umeru = (it, s) => sen1(it).split(/□□□□|□/).join(s);
@@ -197,8 +219,9 @@ JS.units.forEach((u) => {
     if (![it.q, it.ans, it.why, it.theme].every(str)) fail(w, '問題文・正解・理由・範囲のどれかがない');
     if (BAD.test([it.q, it.ans, it.why, it.fig || ''].join())) fail(w, 'NaN・undefined などがある');
     // 熟語・ことわざは、意味・もとの話・使い方を書くので、90字まで(2026-12-24)
-    if (it.why.length > (it.go ? 90 : 72)) fail(w, '理由が長い(' + it.why.length + '字。スマホで2〜3行まで)');
-    const key = it.q + (it.fig || '');
+    if (u.field === 'eigo' ? haba(it.why) > 90 : it.why.length > (it.go ? 90 : 72)) fail(w, '理由が長い(' + it.why.length + '字。スマホで2〜3行まで)');
+    // (英語の「ほかの3つとちがう語」は、問題文が同じで、選択肢がちがう)
+    const key = it.q + (it.fig || '') + (u.field === 'eigo' ? (it.ask || '') + [it.ans].concat(it.others.map((o) => o[0])).sort().join() : '');
     if (qs[key]) fail(w, '同じ問題がある: ' + qs[key]);
     qs[key] = it.id;
     // 4択・重なりなし・ちがう理由のメモ
@@ -207,11 +230,11 @@ JS.units.forEach((u) => {
     if (new Set(labels.map((s) => s.replace(/\s/g, ''))).size !== labels.length) fail(w, '選択肢が重なっている');
     if (!it.others.every((o) => str(o[0]) && str(o[1]))) fail(w, 'ほかの選択肢の、ちがう理由がない');
     // (品詞 形4 は、問題文の中の言葉から選ぶので、下で「問題文にあること」を確かめる)
-    if (!(u.id === 'hinshi' && it.form === 4)) labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
+    if (!(u.id === 'hinshi' && it.form === 4)) labels.forEach((s) => { if (u.field === 'eigo' ? fukumu(bare(it.q), bare(s)) : it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
     // 理由に正解の言葉がある(別の呼び名のかっこは、取って比べる)
     // (百人一首の下の句は、理由に書かない。理由に作者がある)
     if (!(u.id === 'bungaku' && it.form === 2)) it.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
-      if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.q.includes('□') && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
+      if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.q.includes('□') && !(u.id === 'gairaigo' && it.form === 4 && /[A-Za-z]/.test(s)) && !(u.field === 'eigo' ? fukumu(bare(it.why), bare(s)) : it.why.includes(s))) fail(w, '理由に正解の言葉がない: ' + s);
     });
     // 出典
     if (!Array.isArray(it.src) || !it.src.length || !it.src.every((s) => str(s[0]) && /^https?:\/\//.test(s[1]) && str(s[2]))) fail(w, '出典(名前・URL・確かめた内容)がない');
@@ -324,6 +347,47 @@ JS.units.forEach((u) => {
       // 読みや書き方が2つ以上ある語は出さない(先生の指示の例と、作るときに外した語)
       if (/重複|早急|依存|貼付|兆候|徴候|体裁|必須|歳暮|出納|相殺|代替|施行|遺言|寄贈|老舗|顧客/.test(it.q + it.ans)) fail(w, '読み・書き方が2つ以上ある語が入っている');
     }
+    // 英語(2026-12-24 先生の指示)
+    if (u.field === 'eigo') {
+      const ask = it.ask || u.formByNo[it.form].ask || '', kakko = !!u.formByNo[it.form].kakko, sen = (t) => (t.match(/〔[^〔〕]+〕/g) || []).length;
+      const mieru = [ask, it.q, it.why].concat(labels).join('\n');
+      const ana = (it.q.match(/\( +\)/g) || []).length;
+      if (u.id === 'hatsuon') {
+        if (!kakko && !labels.every((t) => sen(t) === 1 && /〔[A-Za-z]+〕/.test(t))) fail(w, '選択肢の下線が1か所でない');
+        if (!kakko && !labels.every((t) => (JS.html(u, t, it).match(/<u class="gu">[A-Za-z]+<\/u>/g) || []).length === 1)) fail(w, '選択肢の下線が画面に出ない');
+        if (it.form === 2 && sen(it.q) !== 1) fail(w, '問題の語の下線が1か所でない');
+        if (kakko) {
+          const a = /〔 〕の所/.test(it.q);
+          if (!labels.every((t) => t.includes('・') && sen(t) === (a ? 1 : 0))) fail(w, '強く読む所の印がちがう');
+          if (a && JS.html(u, it.ans, it).replace(/<[^>]+>/g, '') !== it.ans) fail(w, '〔 〕が画面に出ない');
+        }
+        if (!/\/[^/]+\//.test(it.why)) fail(w, '理由に発音記号がない');
+        // 辞書2つの発音記号が、選択肢の4語とも memo にある
+        labels.forEach((t) => { if (!new RegExp('(^|[ 、])' + bare(t) + ' (Cambridge|Oxford) /[^、]+・(研究社|Wiktionary) /').test(it.memo || '')) fail(w, '辞書2つの発音記号が memo にない: ' + bare(t)); });
+        if (labels.some((t) => /^(often|either|neither|record|address|garage|weekend|magazine|again|research|increase|object|project|import|export|content|desert|present|use|close|house|tomorrow's)$/i.test(bare(t)))) fail(w, '読み方や強く読む所が2通りある語');
+      } else if (/[〔〕]/.test(labels.join('') + it.why)) fail(w, '選択肢・理由に下線の印がある');
+      if (sen(it.q) > 1) fail(w, '問題文の下線が2か所以上ある');
+      if (/下線を引いた/.test(ask) !== (sen(it.q) === 1 && u.id !== 'hatsuon')) fail(w, '下線と、問いの文が合わない');
+      if (ana !== (/\( +\)/.test(ask) || /空所|\( *\)に入/.test(ask) ? 1 : 0)) fail(w, '( )の空所がちょうど1つでない');
+      if (/\( +\)/.test(labels.join() + it.why)) fail(w, '選択肢・理由に空所がある');
+      // 語順の問題: 4つの文が同じ語でできている。日本語の文がある
+      if (/語順/.test(ask + u.formByNo[it.form].name)) {
+        const go = (t) => t.toLowerCase().replace(/[.,?!]/g, '').split(/\s+/).sort().join(' ');
+        if (!labels.every((t) => go(t) === go(it.ans))) fail(w, '語順の選択肢の語がそろっていない');
+        if (!/[ぁ-ん]/.test(it.q)) fail(w, '語順の問題に、日本語の文がない');
+      }
+      if (/colour|favourite|neighbour|centre\b|theatre|programme|aeroplane|\bgrey\b|travell|organis|realis|motorbike|spilt|learnt/i.test(mieru)) fail(w, 'アメリカ英語のつづり・言い方でない');
+      [['which', 'that'], ['can', 'may'], ['big', 'large'], ['will', 'am going to'], ['will', 'is going to'], ['will', 'are going to']].forEach((p) => { if (p.every((x) => labels.map((t) => t.toLowerCase()).includes(x))) fail(w, 'どちらも正解になりうる選択肢の組: ' + p.join('・')); });
+      if (/rolling stone/i.test(mieru)) fail(w, '出さないと決めたことわざ');
+      if (/Employees Only|No Entry|Do Not Enter|Keep Off|No Admittance|Authorized|Mind Your|Mind the/i.test(labels.join())) fail(w, '同じ意味の別の言い方が選択肢にある');
+      if (!it.src.some((s) => /ejje\.weblio|cambridge|oxfordlearners/.test(s[1])) && !it.src.some((s) => /国語辞典/.test(s[0]))) fail(w, '出典に辞書がない');
+      // 画面: 英語の部分に lang="en" が付き、文字は変わらない
+      [ask, it.q, it.why].concat(labels).filter((t) => /[A-Za-z]/.test(t)).forEach((t) => {
+        const g = JS.html(u, t, it), moji = (x) => x.replace(/[〔〕\s　]/g, '');
+        if (!/<span lang="en" class="en">/.test(g) || moji(g.replace(/<[^>]+>/g, '')) !== moji(GG.esc(t))) fail(w, '画面の英語がちがう: ' + t);
+        if (/[A-Za-z]/.test(enSoto(g))) fail(w, 'lang="en" の付いていない英語がある: ' + t);
+      });
+    } else if (u.field !== 'rika' && [it.q, it.why].concat(labels).some((t) => JS.html(u, t, it) !== GG.esc(t))) fail(w, '英語の表示が、ほかの分野の画面を変えている');
     // 図
     if (u.formByNo[it.form].name === '図を見て答える' && !it.fig) fail(w, '図がない');
     if (it.fig) {
@@ -411,6 +475,7 @@ const TEGAKARI = {
       if (KUMI.includes(a.ans)) return;   // 音と訓の組み合わせは、答えが4種類しかない(下で2問ずつかを確かめる)
       if (ansOf[a.ans]) fail(a.id, '正解が同じ問題がある: ' + ansOf[a.ans]);
       ansOf[a.ans] = a.id;
+      if (u.field === 'eigo') return;   // 英語は、手がかりの言葉といっしょに出てくるときだけ調べる(下の「英語」)
       if (u.formByNo[a.form].name === '計算') return;   // 計算の答えの数は、ほかの問題に出てきても手がかりにならない
       const words = a.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流|扇状地|三角州)は/, '').replace(/(大陸|農業|現象|海岸|山脈)$/, ''));
       u.items.forEach((b) => {
@@ -474,6 +539,25 @@ const TEGAKARI = {
   f(H, 2).forEach((a) => H.forEach((b) => { if (a !== b && (b.q + b.why).includes('「' + sen1(a) + '」') && (b.q + b.why).includes(a.ans)) fail(a.id + ' < ' + b.id, '聞いている言葉と品詞が、ほかの問題の文に出てくる'); }));
   if (!same(count(f(B, 1), (it) => it.ans.slice(-1)), KISETSU)) fail('bungaku', '季節ごとの数がちがう');
   const shimo = f(B, 2).map((it) => it.ans); f(B, 2).forEach((it) => it.others.forEach((o) => { if (shimo.includes(o[0])) fail(it.id, 'ほかの問題の正解の下の句が、選択肢にある'); }));
+})();
+
+// 英語(2026-12-24 先生の指示)。do や the のような短い語は、ほかの問題にもふつうに出てくるので、正解の言葉と「手がかりの言葉」が、
+// ほかの問題の生徒に見える文にいっしょに出てくるときだけ、答えのもれにする。手がかりは、下線の語・聞いている語(問題文)。発音は、正解の語が出てくるだけで、もれにする。
+// 国語で聞いている熟語・ことわざは、英語の問題(選択肢もふくむ)に書かない
+(function () {
+  const go = [].concat(...['jukugo', 'kotowaza'].map((id) => JS.unitById[id].items)).map((it) => [it.id, [it.go, it.q.includes('□') ? umeru(it, it.ans) : sen1(it)].concat(it.go.length > 5 ? [it.go.slice(0, -1)] : [])]);
+  JS.units.filter((u) => u.field === 'eigo').forEach((u) => {
+    const bun = (it) => bare([it.ask || '', it.q, it.why].join('\n'));
+    u.items.forEach((a) => {
+      const te = u.id === 'hatsuon' ? [''] : (sen1(a) ? [sen1(a)] : a.q.split('\n').pop().replace(/― \( +\)/, '').replace(/\(.*?\)/g, '').split(/・/)).map((t) => t.trim()).filter(Boolean);
+      u.items.forEach((b) => {
+        if (a !== b && fukumu(bun(b), bare(a.ans)) && te.some((t) => !t || fukumu(bun(b), t))) fail(a.id + ' < ' + b.id, '正解の言葉が、手がかりの言葉といっしょに、ほかの問題の文に出てくる: ' + bare(a.ans));
+      });
+      const mieru = [a.ask || '', a.q, a.why, a.ans].concat(a.others.map((o) => o[0])).join('\n');
+      go.forEach(([id, f]) => { if (f.some((t) => mieru.includes(t))) fail(id + ' < ' + a.id, '国語で聞いている言葉が、英語の問題に出てくる: ' + f[0]); });
+    });
+  });
+  if (JS.units.map((u) => u.field).filter((f, i, L) => f !== L[i - 1]).join() !== 'kokugo,shakai,eigo,rika') fail('一覧', '分野の順がちがう');
 })();
 
 /* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */

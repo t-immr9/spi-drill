@@ -91,12 +91,12 @@
   }
 
   function one(u, it) {
-    var x = function (s) { return JS.html(u, s); };
+    var x = function (s) { return JS.html(u, s, it); };
     var h = '<div class="q" id="' + it.id + '"><div class="hd"><b>' + it.id + '</b><span>形' + it.form + ' ' + u.formByNo[it.form].name + '</span><span>' + e(it.theme) + '</span>' +
       '<span class="st' + (JS.isOpen(it, day) ? '' : ' no') + '">' + JS.stateText(it, day) + '</span>' +
       (it.asOf ? '<span>' + e(it.asOf) + 'の情報</span>' : '') + (it.until ? '<span>期限 ' + it.until + '</span>' : '') + '</div>' +
       (it.horyu ? '<p class="hr"><b>保留の理由</b> ' + e(it.horyu) + '</p>' : '') +
-      '<div class="tx' + (u.formByNo[it.form].ask ? ' gq' : '') + '">' + JS.textHtml(u, it) + '</div>' + (it.fig || '') +
+      '<div class="tx' + (it.ask || u.formByNo[it.form].ask ? ' gq' : '') + '">' + JS.textHtml(u, it) + '</div>' + (it.fig || '') +
       '<table><tr class="ok"><td class="k">正解</td><td class="w">' + x(it.ans) + '</td><td>理由: ' + x(it.why) + '</td></tr>';
     it.others.forEach(function (o) { h += '<tr><td class="k">ほか</td><td class="w">' + x(o[0]) + '</td><td>' + x(o[1]) + '</td></tr>'; });
     h += '</table>';
