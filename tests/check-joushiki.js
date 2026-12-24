@@ -85,6 +85,14 @@ const EXPECT = {
     forms: { 1: 30, 2: 6, 3: 9, 4: 13, 5: 17 },
     themes: { 英語から日本語: 15, 日本語から英語: 15, なかまはずれ: 6, 同じ意味: 9, '反対の意味・組': 13, 語の形の変化: 17 }
   },
+  eibunpou: {
+    forms: { 1: 19, 2: 16, 3: 17, 4: 18 },
+    themes: { 助動詞: 8, '疑問詞・do': 11, '不定詞・動名詞': 10, '分詞・関係代名詞': 6, 比較: 9, "命令文・Let's": 4, 受け身: 4, 時制: 16, 接続詞: 2 }
+  },
+  eijukugo: {
+    forms: { 1: 32, 2: 28 },
+    themes: { '熟語・構文': 32, 会話: 28 }
+  },
   gairaigo: {
     forms: { 1: 18, 2: 10, 3: 12, 4: 17 },
     themes: { 外来語: 18, 時事の言葉: 10, 掲示: 12, ことわざ: 17 }
@@ -370,6 +378,14 @@ JS.units.forEach((u) => {
       if (/下線を引いた/.test(ask) !== (sen(it.q) === 1 && u.id !== 'hatsuon')) fail(w, '下線と、問いの文が合わない');
       if (ana !== (/\( +\)/.test(ask) || /空所|\( *\)に入/.test(ask) ? 1 : 0)) fail(w, '( )の空所がちょうど1つでない');
       if (/\( +\)/.test(labels.join() + it.why)) fail(w, '選択肢・理由に空所がある');
+      // 文法・熟語と会話(2026-12-24 先生の指示): 選択肢を入れた4つの文がちがう / 理由に日本語訳がある / 会話は A: と B: がある
+      if (u.id === 'eibunpou' || u.id === 'eijukugo') {
+        if (ana && new Set(labels.map((t) => it.q.replace(/\( +\)/, t).toLowerCase().replace(/[^a-z' ]/g, ''))).size !== 4) fail(w, '選択肢を入れた文が、同じになる');
+        if (!/語順/.test(ask) && !/「[^「」]*[。？?!！]?」/.test(it.why)) fail(w, '理由に日本語訳がない');
+        if (!/語順|同じ意味の文/.test(ask) && u.formByNo[it.form].name !== '会話' && !/文は「[^」]+。」/.test(it.why)) fail(w, '理由に「文は「…」」の日本語訳がない');
+        if (u.formByNo[it.form].name === '会話' && !(/^A: /.test(it.q) && /\nB: /.test(it.q))) fail(w, '会話の書き方がちがう');
+        if (!it.src.some((s) => /学習指導要領/.test(s[0]))) fail(w, '出典に学習指導要領解説がない');
+      }
       // 語順の問題: 4つの文が同じ語でできている。日本語の文がある
       if (/語順/.test(ask + u.formByNo[it.form].name)) {
         const go = (t) => t.toLowerCase().replace(/[.,?!]/g, '').split(/\s+/).sort().join(' ');
@@ -383,6 +399,7 @@ JS.units.forEach((u) => {
       if (!it.src.some((s) => /ejje\.weblio|cambridge|oxfordlearners/.test(s[1])) && !it.src.some((s) => /国語辞典/.test(s[0]))) fail(w, '出典に辞書がない');
       // 画面: 英語の部分に lang="en" が付き、文字は変わらない
       [ask, it.q, it.why].concat(labels).filter((t) => /[A-Za-z]/.test(t)).forEach((t) => {
+        if ((t.match(/\( +\)/g) || []).length !== (JS.html(u, t, it).match(/<span class="ew">\(　　\)<\/span>/g) || []).length) fail(w, '空所が広く出ない');
         const g = JS.html(u, t, it), moji = (x) => x.replace(/[〔〕\s　]/g, '');
         if (!/<span lang="en" class="en">/.test(g) || moji(g.replace(/<[^>]+>/g, '')) !== moji(GG.esc(t))) fail(w, '画面の英語がちがう: ' + t);
         if (/[A-Za-z]/.test(enSoto(g))) fail(w, 'lang="en" の付いていない英語がある: ' + t);
@@ -541,6 +558,47 @@ const TEGAKARI = {
   const shimo = f(B, 2).map((it) => it.ans); f(B, 2).forEach((it) => it.others.forEach((o) => { if (shimo.includes(o[0])) fail(it.id, 'ほかの問題の正解の下の句が、選択肢にある'); }));
 })();
 
+// 英文法・熟語と会話の、聞いている言い方(2026-12-24 先生の指示「前の3単元の単語や例文と、答えを教え合わないようにする」)
+const KAGI = {
+  'eibunpou-001': /mustn't|must not/i, 'eibunpou-003': /must be/i, 'eibunpou-004': /\b(have|has|had) to\b/i, 'eibunpou-005': /\b(am|is|are) going to\b/i, 'eibunpou-006': /May I/,
+  'eibunpou-007': /should/i, 'eibunpou-008': /\bmay (?!I)/i, 'eibunpou-010': /didn't/i, 'eibunpou-011': /how many/i, 'eibunpou-012': /where do/i, 'eibunpou-013': /what time/i,
+  'eibunpou-014': /\bWhose \w+ is/, 'eibunpou-015': /When is/, 'eibunpou-016': /Who is/, 'eibunpou-017': /Which do/, 'eibunpou-018': /How do you/, 'eibunpou-019': /how long/i,
+  'eibunpou-020': /enjoy\w* \w+ing/i, 'eibunpou-021': /(boy|girl|man|woman|dog) \w+ing /i, 'eibunpou-022': /(letter|book|picture) \w+(en|ed) /i, 'eibunpou-023': /friend who\b/i,
+  'eibunpou-024': /\b(happy|glad|sad|sorry) to\b/i, 'eibunpou-025': /\b(easy|hard|difficult|fun) to\b/i, 'eibunpou-026': /something to/i, 'eibunpou-027': /\bwhich (is|was|goes|\w+s)\b/i,
+  'eibunpou-028': /decide/i, 'eibunpou-030': /want(ed)? to/i, 'eibunpou-031': /(book|bag|pen|picture|cake|bus) that I/i, 'eibunpou-032': /friend whose/i, 'eibunpou-033': /\bfor \w+ing\b/i, 'eibunpou-034': /how to/i,
+  'eibunpou-035': /(ask|tell|told)\w* (him|her|me|them) to/i, 'eibunpou-036': /\bis as \w+ as\b/i, 'eibunpou-037': /the (high|tall|long|old|new|big|small|fast)est/i, 'eibunpou-038': /Don't/, 'eibunpou-039': /\bBe \w+/,
+  'eibunpou-040': /much \w+er\b/i, 'eibunpou-041': /was built/i, 'eibunpou-042': /When was/, 'eibunpou-043': /better than/i, 'eibunpou-044': /the best/i, 'eibunpou-045': /younger/i,
+  'eibunpou-047': /most popular/i, 'eibunpou-048': /longer than/i, 'eibunpou-049': /(ed|en|made|built) by\b/i, 'eibunpou-050': /\bis \w+ed every/i, 'eibunpou-051': /not as/i,
+  'eibunpou-052': /Let's \w/, 'eibunpou-053': /was \w+ing/i, 'eibunpou-054': /Did you/, 'eibunpou-055': /not going to/i, 'eibunpou-056': /ever been/i, 'eibunpou-057': /gave/i,
+  'eibunpou-058': /have never/i, 'eibunpou-059': /are you \w+ing/i, 'eibunpou-060': /haven't/i, 'eibunpou-061': /I thought/i, 'eibunpou-062': /\byet\b/i, 'eibunpou-063': /were you/i,
+  'eibunpou-064': /since/i, 'eibunpou-065': /studies/i, 'eibunpou-066': /will \w+ tomorrow/i, 'eibunpou-067': /already/i, 'eibunpou-068': /for \w+ years/i, 'eibunpou-069': /when I was/i,
+  'eibunpou-070': /\bif\b/i, 'eijukugo-001': /There is/, 'eijukugo-002': /There are/, 'eijukugo-003': /kind of/i, 'eijukugo-004': /g[ia]ve up/i, 'eijukugo-005': /care of/i,
+  'eijukugo-006': /g[eo]t up/i, 'eijukugo-007': /\b(my|your|his|her) best\b/i, 'eijukugo-008': /a lot of/i, 'eijukugo-009': /a good time/i, 'eijukugo-010': /forward to/i,
+  'eijukugo-011': /for example/i, 'eijukugo-012': /are there/i, 'eijukugo-013': /afraid of/i, 'eijukugo-014': /instead/i, 'eijukugo-015': /look\w* for\b/i, 'eijukugo-016': /good at/i,
+  'eijukugo-017': /interested in/i, 'eijukugo-018': /wait\w* for/i, 'eijukugo-019': /turn off/i, 'eijukugo-020': /put on/i, 'eijukugo-021': /take off/i, 'eijukugo-022': /arrive\w* at/i,
+  'eijukugo-023': /because of/i, 'eijukugo-024': /in front of/i, 'eijukugo-025': /late for/i, 'eijukugo-026': /both/i, 'eijukugo-027': /\bso \w+ that/i, 'eijukugo-028': /too \w+ to\b/i,
+  'eijukugo-029': /as soon as/i, 'eijukugo-030': /proud/i, 'eijukugo-031': /part in/i, 'eijukugo-032': /each other/i, 'eijukugo-033': /pardon/i, 'eijukugo-034': /you're welcome/i,
+  'eijukugo-035': /see you\b/i, 'eijukugo-036': /I see\./, 'eijukugo-037': /too bad/i, 'eijukugo-038': /just a moment/i, 'eijukugo-039': /would you like/i, 'eijukugo-040': /get to\b/i,
+  'eijukugo-041': /how much/i, 'eijukugo-042': /to go\?/i, 'eijukugo-043': /what's wrong/i, 'eijukugo-044': /that's right/i, 'eijukugo-045': /sounds good/i, 'eijukugo-046': /really\?/i,
+  'eijukugo-047': /could you/i, 'eijukugo-048': /May I/, 'eijukugo-049': /shall I/i, 'eijukugo-050': /shall we/i, 'eijukugo-051': /why don't we/i, 'eijukugo-052': /nice to meet/i,
+  'eijukugo-053': /May I help/i, 'eijukugo-054': /here you are/i, 'eijukugo-055': /speaking\./i, 'eijukugo-056': /leave a message/i, 'eijukugo-057': /how about/i, 'eijukugo-058': /excuse me/i,
+  'eijukugo-059': /you too/i, 'eijukugo-060': /just looking/i
+};
+const KAGI_NASHI = ['eibunpou-002', 'eibunpou-009', 'eibunpou-029', 'eibunpou-046'];   // can・Does・目的の to・言いかえの文は、ほかの文にもふつうに出てくる
+const KAGI_OK = {   // どれも、先生が決めた題材どうし
+  'eibunpou-001 < eibunpou-046': '言いかえの問題の、もとの文。001 は日本語訳から選ぶ',
+  'eibunpou-038 < eibunpou-046': '言いかえの問題の、正解の文。038 は「〜してはいけない」の命令文の形を聞く',
+  'eibunpou-006 < eijukugo-048': 'May I を、文法は言いかえ、会話は場面で聞く',
+  'eibunpou-006 < eijukugo-053': 'May I help you? は、店の人の決まった言い方',
+  'eijukugo-048 < eibunpou-006': 'May I を、文法は言いかえ、会話は場面で聞く',
+  'eijukugo-048 < eijukugo-053': 'May I help you? は、店の人の決まった言い方',
+  'eibunpou-011 < eijukugo-012': '012 は、are there の語順を聞く',
+  'eijukugo-002 < eijukugo-012': '012 は、疑問文の語順を聞く',
+  'eibunpou-034 < eijukugo-040': '040 は、get to の to を聞く',
+  'eibunpou-043 < gairaigo-044': 'ことわざは意味、文法は語順を聞く',
+  'eibunpou-060 < eibunpou-062': '062 は、yet の場所と語順を聞く',
+};
+const EIGO_OK = { 'eitango-011 < gairaigo-025': '先生が決めた題材どうし。renewable energy(再生可能エネルギー)は、正解の言葉そのもの' };
 // 英語(2026-12-24 先生の指示)。do や the のような短い語は、ほかの問題にもふつうに出てくるので、正解の言葉と「手がかりの言葉」が、
 // ほかの問題の生徒に見える文にいっしょに出てくるときだけ、答えのもれにする。手がかりは、下線の語・聞いている語(問題文)。発音は、正解の語が出てくるだけで、もれにする。
 // 国語で聞いている熟語・ことわざは、英語の問題(選択肢もふくむ)に書かない
@@ -550,13 +608,27 @@ const TEGAKARI = {
     const bun = (it) => bare([it.ask || '', it.q, it.why].join('\n'));
     u.items.forEach((a) => {
       const te = u.id === 'hatsuon' ? [''] : (sen1(a) ? [sen1(a)] : a.q.split('\n').pop().replace(/― \( +\)/, '').replace(/\(.*?\)/g, '').split(/・/)).map((t) => t.trim()).filter(Boolean);
-      u.items.forEach((b) => {
-        if (a !== b && fukumu(bun(b), bare(a.ans)) && te.some((t) => !t || fukumu(bun(b), t))) fail(a.id + ' < ' + b.id, '正解の言葉が、手がかりの言葉といっしょに、ほかの問題の文に出てくる: ' + bare(a.ans));
+      (u.id === 'eitango' || u.id === 'gairaigo' ? [].concat(...JS.units.filter((v) => v.field === 'eigo').map((v) => v.items)) : u.items).forEach((b) => {
+        if (a !== b && fukumu(bun(b), bare(a.ans)) && te.some((t) => !t || fukumu(bun(b), t)) && !EIGO_OK[a.id + ' < ' + b.id]) fail(a.id + ' < ' + b.id, '正解の言葉が、手がかりの言葉といっしょに、ほかの問題の文に出てくる: ' + bare(a.ans));
       });
       const mieru = [a.ask || '', a.q, a.why, a.ans].concat(a.others.map((o) => o[0])).join('\n');
       go.forEach(([id, f]) => { if (f.some((t) => mieru.includes(t))) fail(id + ' < ' + a.id, '国語で聞いている言葉が、英語の問題に出てくる: ' + f[0]); });
     });
   });
+  // 英文法・熟語と会話: その問題で聞いている言い方(KAGI)が、英語のほかの問題(5単元とも)の、正解を入れた文・理由に出てこない
+  // 手がかりにならないと確かめたものだけ、KAGI_OK に理由つきで書く
+  const eigo = [].concat(...JS.units.filter((u) => u.field === 'eigo').map((u) => u.items)), okUsed = {};
+  const kansei = (it) => bare([it.ask || '', /\( +\)/.test(it.q) ? it.q.replace(/\( +\)/, it.ans) : it.q + '\n' + it.ans, it.why].join('\n'));
+  eigo.filter((a) => /^(eibunpou|eijukugo)/.test(a.id)).forEach((a) => {
+    if (!KAGI[a.id]) { if (!KAGI_NASHI.includes(a.id)) fail(a.id, 'KAGI(聞いている言い方)がない'); return; }
+    if (!KAGI[a.id].test(kansei(a))) fail(a.id, 'KAGI が、その問題の文に合わない');
+    eigo.forEach((b) => {
+      if (a === b || !KAGI[a.id].test(kansei(b))) return;
+      const k = a.id + ' < ' + b.id;
+      if (KAGI_OK[k]) okUsed[k] = 1; else fail(k, '聞いている言い方が、ほかの問題の文に出てくる: ' + kansei(b).match(KAGI[a.id])[0]);
+    });
+  });
+  Object.keys(KAGI_OK).forEach((k) => { if (!okUsed[k]) fail(k, 'KAGI_OK に、いらない行がある'); });
   if (JS.units.map((u) => u.field).filter((f, i, L) => f !== L[i - 1]).join() !== 'kokugo,shakai,eigo,rika') fail('一覧', '分野の順がちがう');
 })();
 

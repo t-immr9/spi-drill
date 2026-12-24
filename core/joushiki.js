@@ -32,6 +32,8 @@
     'joushiki/shakai/keizai.js',
     'joushiki/eigo/hatsuon.js',
     'joushiki/eigo/eitango.js',
+    'joushiki/eigo/eibunpou.js',
+    'joushiki/eigo/eijukugo.js',
     'joushiki/eigo/gairaigo.js',
     'joushiki/rika/butsuri.js',
     'joushiki/rika/kagaku.js',
@@ -121,14 +123,15 @@
   // 英語の表示(2026-12-24 英語で足した)。英語のまとまりを lang="en" にし、ho・〔tel〕・part-time・発音記号が行の境目で分かれないようにする。
   // 〔 〕は下線(b〔oo〕k のように、語の一部でもよい)。kakko が true の形(強く読む所)では、〔 〕をそのまま出して太字にする。h は、esc したあとの文
   JS.eigo = function (h, kakko) {
-    return h.replace(/&[a-z0-9#]+;|[A-Za-z0-9 .,!?'’$:;/()\-・〔〕\u00C0-\u02FF\u0370-\u03FF]+/g, function (s) {
+    // 空所は、先に全角の空白にしておく(英文の途中でも、広い空所のまま出す)
+    return h.replace(/\( +\)/g, '(　　)').replace(/&[a-z0-9#]+;|[A-Za-z0-9 .,!?'’$:;/()\-・〔〕\u00C0-\u02FF\u0370-\u03FF]+/g, function (s) {
       if (s.charAt(0) === '&' || !/[A-Za-zæð\u0111-\u03FF]/.test(s)) return s;
       var m = s.match(/^([\s)〕・,.:]*)([\s\S]*?)([\s(〔・,:]*)$/);   // 前後の空白・かっこ・「・」は、日本語の側に残す
       return m[1] + '<span lang="en" class="en">' + m[2].replace(/[^ ]+/g, function (t) {
         return /[\-・/〔(]/.test(t) && t.split('〔').length === t.split('〕').length ? '<span class="ew' + (/\/.+\//.test(t) ? ' ipa' : '') + '">' + t + '</span>' : t;
       }) + '</span>' + m[3];
     }).replace(/〔([^〔〕]*)〕/g, kakko ? '<strong class="ac">〔$1〕</strong>' : '<u class="gu">$1</u>')
-      .replace(/\( +\)/g, '<span class="ew">(　　)</span>').replace(/\n/g, '<br>');
+      .replace(/\(　+\)/g, '<span class="ew">(　　)</span>').replace(/\n/g, '<br>');
   };
   // 生徒に見える文を HTML にする。式と単位を直すのは理科だけ、英語の表示は英語だけ
   JS.html = function (u, s, it) {
