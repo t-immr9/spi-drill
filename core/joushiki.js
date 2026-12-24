@@ -29,7 +29,9 @@
     'joushiki/shakai/nihonshi.js',
     'joushiki/shakai/sekaishi.js',
     'joushiki/shakai/seiji.js',
-    'joushiki/shakai/keizai.js'
+    'joushiki/shakai/keizai.js',
+    'joushiki/rika/butsuri.js',
+    'joushiki/rika/kagaku.js'
   ];
 
   JS.units = [];
@@ -100,11 +102,25 @@
     return out.concat(rng.shuffle(rest));
   };
 
+  // 式と単位の表示(2026-12-24 理科で足した)。データの H₂O・Cu²⁺・m² を、下つき・上つきの字(sub・sup)に直し、
+  // 式・数と単位(2H₂O・54km/h など)が行の境目で分かれないようにする。h は、esc したあとの文
+  var UE = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻', UE2 = '0123456789+−', SHITA = '₀₁₂₃₄₅₆₇₈₉';
+  JS.shiki = function (h) {
+    return h.replace(/&[a-z0-9#]+;|[A-Za-z0-9Ωα.,/₀-₉⁰¹²³⁴-⁹⁺⁻]{2,}/g, function (s) {
+      if (s.charAt(0) === '&' || /^[0-9.,]+$/.test(s)) return s;
+      return '<span class="sk">' + s
+        .replace(/[₀-₉]+/g, function (x) { return '<sub>' + x.replace(/./g, function (c) { return SHITA.indexOf(c); }) + '</sub>'; })
+        .replace(/[⁰¹²³⁴-⁹⁺⁻]+/g, function (x) { return '<sup>' + x.replace(/./g, function (c) { return UE2.charAt(UE.indexOf(c)); }) + '</sup>'; }) + '</span>';
+    });
+  };
+  // 生徒に見える文を HTML にする。式と単位を直すのは理科だけ
+  JS.html = function (u, s) { return u.field === 'rika' ? JS.shiki(GG.esc(s)) : GG.esc(s); };
+
   // 問題文の HTML。形に問いの文(ask)があるとき(国語)は、「問いの文」と「例文」の2行にし、例文の〔 〕を下線にする。
   // 1問だけ問いの文がちがうときは、その問題の ask を使う(2026-12-24 熟語・四字熟語で足した)
   JS.textHtml = function (u, item) {
     var ask = item.ask || u.formByNo[item.form].ask;
-    return ask ? '<span class="gi">' + GG.esc(ask) + '</span><span class="gx">' + GG.mark(GG.esc(item.q)) + '</span>' : GG.esc(item.q);
+    return ask ? '<span class="gi">' + GG.esc(ask) + '</span><span class="gx">' + GG.mark(GG.esc(item.q)) + '</span>' : JS.html(u, item.q);
   };
 
   /* ---- 1問を画面用の形にする。正解の位置を先にくじで決め、残りの選択肢をまぜて並べる ---- */
@@ -117,8 +133,8 @@
     return {
       id: item.id, unit: item.unit, form: item.form, item: item, name: u.formByNo[item.form].name,
       text: JS.textHtml(u, item), reibun: !!u.formByNo[item.form].ask, fig: item.fig || '',
-      choices: labels.map(function (l, i) { return { label: GG.esc(l), text: l, ok: i === k }; }),
-      answerIndex: k, why: GG.esc(item.why)
+      choices: labels.map(function (l, i) { return { label: JS.html(u, l), text: l, ok: i === k }; }),
+      answerIndex: k, why: JS.html(u, item.why)
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -76,6 +76,14 @@ const EXPECT = {
   keizai: {
     forms: { 1: 47, 2: 10, 3: 2, 4: 3 },
     themes: { 経済のしくみ: 14, お金と税: 12, 働くことと消費者: 14, 社会保障: 6, 国際: 16 }
+  },
+  butsuri: {
+    forms: { 1: 14, 2: 19, 3: 19, 4: 8 },
+    themes: { 光と音: 12, 力と圧力: 12, 運動とエネルギー: 14, 電気と磁気: 22 }
+  },
+  kagaku: {
+    forms: { 1: 25, 2: 24, 3: 6, 4: 5 },
+    themes: { 物質と気体: 18, 水溶液と状態変化: 14, '原子・分子と化学変化': 18, 'イオン・酸とアルカリ': 10 }
   }
 };
 const KUMI = ['音+音', '訓+訓', '音+訓', '訓+音'];   // 漢字の読み 形3 の選択肢
@@ -109,6 +117,48 @@ function recalc(c) {
   const en = (x) => String(x).replace(/\B(?=(\d{3})+$)/g, ',') + '円', rate = (x) => '1ドル=' + x + '円';
   if (c.type === 'doru-en') { let a = 0, b = 0; for (let i = 0; i < c.doru; i++) { a += c.mae; b += c.ato; } return { ans: en(Math.abs(a - b)) + (b < a ? '安くなる' : '高くなる'), need: [c.doru + 'ドル', rate(c.mae) + 'から', rate(c.ato) + 'に'] }; }
   if (c.type === 'en-doru') { let n = 0, r = c.en; for (; r >= c.ato; r -= c.ato) n++; return { ans: r ? 'わりきれない' : n + 'ドル', need: [en(c.en), rate(c.mae) + 'から', rate(c.ato) + 'に'] }; }
+  return recalcRika(c);
+}
+// 理科の計算(2026-12-24)。式をそのまま使わず、1秒・1分・1目もりずつ足す、答えを順にためす、もとにもどして確かめる、のどれかで出す。
+// 小数の誤差が出ないように、小さい単位の整数にして数える
+function recalcRika(c) {
+  const k = (x) => String(x).replace(/\B(?=(\d{3})+$)/g, ',');
+  const sagasu = (f, max) => { for (let x = 1; x <= (max || 100000); x++) if (f(x)) return x; return NaN; };   // 合う整数を、1から順にためす
+  let n = 0;
+  switch (c.type) {
+    case 'oto': for (let i = 0; i < c.s; i++) n += c.v; return { ans: k(n) + 'm', need: [c.s + '秒', c.v + 'm/s'] };
+    case 'bane': for (let f = 0; f < c.g; f += c.f) n += c.x; return { ans: n + 'cm', need: [c.f + 'Nの力で引くと' + c.x + 'cm', c.g + 'Nの力'] };
+    case 'tsuki': return { ans: sagasu((x) => x * c.d === c.n) + 'N', need: [c.n + 'N', c.d + '分の1'] };
+    // 1cm² にかかる力(1万分の1N の単位)を出し、1m² = 1万cm² 分を集める
+    case 'atsu': return { ans: k(sagasu((pa) => pa * c.cm * c.cm === c.n * 10000)) + 'Pa', need: [c.n + 'N', '1辺' + c.cm + 'cm', '1Pa=1N/m²'] };
+    case 'teko': return { ans: sagasu((x) => x * c.b === c.a * c.w) + 'N', need: [c.a + 'cmの所に' + c.w + 'N', c.b + 'cm'] };
+    case 'tani': {   // 1時間に進む道のり(m)でくらべ、差を1秒分にもどす
+      const sa = c.kmh * 1000 - c.ms * 3600;
+      return { ans: (sa > 0 ? 'A' : 'B') + 'のほうが' + sagasu((x) => x * 3600 === Math.abs(sa)) + 'm/s速い', need: ['Aは' + c.kmh + 'km/h', 'Bは' + c.ms + 'm/s'] };
+    }
+    case 'shigoto': for (let cm = 0; cm < c.m * 100; cm++) n += c.kg * 1000 / 100; return { ans: n / 100 + 'J', need: ['質量' + c.kg + 'kg', c.m + 'm', '100gの物体にはたらく重力を1N'] };
+    case 'ritsu': return { ans: sagasu((w) => { let j = 0; for (let s = 0; s < c.min * 60; s++) j += w; return j === c.j; }, 2000) + 'W', need: [c.j + 'J', c.min + '分間'] };
+    case 'undou': return { ans: sagasu((x) => x * c.a * c.a === c.b * c.b) + '倍', need: [c.a + 'km/h', c.b + 'km/h'] };
+    case 'ohm': {   // V = R×I を、mV・Ω・mA の整数で確かめる
+      const r = c.kr ? c.kr * 1000 : c.r, i = c.mi || (c.i === undefined ? undefined : Math.round(c.i * 1000)), v = c.v === undefined ? undefined : c.v * 1000;
+      const need = [c.kr ? c.kr + 'kΩ' : c.r && c.r + 'Ω', c.mi ? c.mi + 'mA' : c.i && c.i + 'A', c.v && c.v + 'V'].filter(Boolean);
+      if (v === undefined) return { ans: sagasu((x) => x === r * i) / 1000 + 'V', need };
+      if (i === undefined) return { ans: sagasu((x) => r * x === v) / 1000 + 'A', need };
+      return { ans: sagasu((x) => x * i === v) + 'Ω', need };
+    }
+    // 600V を加えたときの電流から、全体の抵抗を出す
+    case 'gousei': return { ans: (c.tsunagi === '直列' ? sagasu((x) => x - c.a === c.b) : sagasu((x) => Math.abs(x * (600 / c.a + 600 / c.b) - 600) < 1e-9)) + 'Ω', need: [c.a + 'Ω', c.b + 'Ω', c.tsunagi + 'につなぎ'] };
+    case 'kurabe': { const v = c.r * 100, choku = v / 2 / c.r, hei = v / c.r + v / c.r; return { ans: hei / choku + '倍', need: [c.r + 'Ωの抵抗2つ', '並列のときの全体の電流は、直列のときの何倍'] }; }
+    case 'denryoku': for (let i = 0; i < c.i; i++) n += c.v; return { ans: k(n) + 'W', need: [c.v + 'V', c.i + 'A'] };
+    case 'netsu': for (let s = 0; s < c.min * 60; s++) n += c.w; return { ans: k(n) + 'J', need: [c.w + 'W', c.min + '分間'] };
+    case 'kwh': for (let h = 0; h < c.h; h++) n += c.w; return { ans: n / 1000 + 'kWh', need: [c.w + 'W', c.h + '時間'] };
+    case 'mitsudo': return { ans: sagasu((x) => x * c.cm3 === c.g * 10) / 10 + 'g/cm³', need: [c.cm3 + 'cm³', c.g + 'g'] };
+    case 'noudo': return { ans: sagasu((x) => x * (c.mizu + c.sato) === c.sato * 100) + '%', need: [c.mizu + 'gの水', '砂糖' + c.sato + 'g'] };
+    case 'tsukuru': { const s = sagasu((x) => x * 100 === c.pct * c.all); return { ans: '砂糖' + s + 'gと水' + (c.all - s) + 'g', need: [c.pct + '%', c.all + 'g'] }; }
+    case 'kesshou': return { ans: sagasu((x) => c.b + x === c.a) + 'g', need: ['100gの水', '60℃で' + c.a + 'g', '20℃で' + c.b + 'g'] };
+    case 'hozon': return { ans: sagasu((x) => c.c * 10 + x === (c.a + c.b) * 10) / 10 + 'g', need: ['塩酸' + c.a + 'g', '石灰石' + c.b + 'g', c.c + 'g'] };
+    case 'dou': for (let g = 0; g < c.g; g += c.cu) n += c.cu + c.o; return { ans: n + 'g', need: [c.cu + ':' + c.o, c.g + 'gの銅'] };
+  }
   return null;
 }
 
@@ -183,6 +233,21 @@ JS.units.forEach((u) => {
       if (/軽減税率|食料品|食品|(^|[^\d.])8%/.test(zenbu)) fail(w, '食料品の税率のことが書いてある');
       if (/事務総長|EU|ASEAN|NATO|CPTPP|加盟国は?\d|\d+か国が加盟|兆円|時給/.test(mieru)) fail(w, '聞かないと決めたこと(事務総長・加盟国の数・毎年変わる金額など)が書いてある');
       if (/残業|時間外|休憩は|割増/.test(mieru)) fail(w, '労働時間の、原則のほかのことが書いてある');
+    }
+    // 理科(2026-12-24 先生の指示): 今の教科書の言い方に合わせる・磁石の問題に入れない金属・漂白剤の理由・数字の書き方
+    if (u.field === 'rika') {
+      const mieru = [it.q, it.why].concat(labels).join('\n');
+      if (/イオン式|原子の記号|原子記号|化合する|化合し|警報|注意報/.test(mieru)) fail(w, '使わないと決めた言い方がある');
+      if (/ニッケル|コバルト/.test(mieru)) fail(w, '磁石につく金属の、入れないと決めた金属がある');
+      if (/漂白剤/.test(it.q) && !/まぜてはいけない/.test(it.why)) fail(w, '漂白剤の理由に「まぜてはいけない」がない');
+      if (/HCl/.test(it.q) && /塩酸/.test(labels.join())) fail(w, 'HCl の選択肢に塩酸がある');
+      if (/凝華/.test(mieru)) fail(w, '気体から固体への変化のことが書いてある');
+      if (/病気|治療|がん/.test(mieru)) fail(w, '病気や治療のことが書いてある');
+      if (/浮力/.test(it.q) && !/全部しずんだ/.test(it.q)) fail(w, '浮力の条件が書いていない');
+      if (/(^|[^A-Za-z])([HON]2|CO2|H2O|NH3|O2|Cu2|cm[23]|m[23])(?![0-9])/.test(mieru)) fail(w, '小さい数字が、ふつうの数字で書いてある');
+      // 画面: 小さい数字が sub・sup になり、文字は変わらない
+      const gamen = JS.html(u, mieru), modosu = gamen.replace(/<[^>]+>/g, '');
+      if (/[₀-₉⁰¹²³⁴-⁹⁺⁻]/.test(gamen) || modosu.length !== GG.esc(mieru).length) fail(w, '画面の式・単位がちがう');
     }
     // 国語(2026-12-24 先生の指示): 例文の下線は1か所。読みの選択肢はひらがなだけ、書きの選択肢は漢字を使い、送りがなは4つとも同じ
     if (u.field === 'kokugo') {
@@ -312,8 +377,15 @@ const MORE_OK = {
   'seiji-019 < seiji-021': '常会の会期を聞くだけで、毎年1月に召集されることは書いていない',
   'seiji-029 < seiji-028': '内閣総理大臣のことで、国務大臣の過半数のことは書いていない'
 };
+// 理科の物質の名前(酸素・鉄 など)は、ほかの問題にもふつうに出てくる。そこで、正解の言葉が出てくる文に、
+// 下の「手がかりの言葉」(その問題で聞いていること)もいっしょに出てくるときだけ、答えのもれとして失敗にする
+const TEGAKARI = {
+  'kagaku-001': /線香|燃やすはたらき/, 'kagaku-002': /石灰水/, 'kagaku-004': /におい|アルカリ性/, 'kagaku-009': /二酸化炭素が発生|二酸化炭素を発生/, 'kagaku-010': /水素を発生|水素が発生/,
+  'kagaku-012': /空気の|空気に、/, 'kagaku-013': /磁石/, 'kagaku-034': /元素記号|Na(?![A-Z⁺])/, 'kagaku-037': /単体/, 'kagaku-038': /化合物/,
+  'kagaku-039': /混合物/, 'kagaku-040': /分子/, 'kagaku-044': /酸素と.{0,5}結びつ/, 'kagaku-046': /電気分解|−極|陰極/
+};
 (function () {
-  const used = {};
+  const used = {}, tused = {};
   JS.units.forEach((u) => {
     const ansOf = {};
     if (u.id === 'hinshi') return;   // 品詞の名前は、何度も正解になる(下の「国語: 品詞・文学史」で確かめる)
@@ -329,12 +401,14 @@ const MORE_OK = {
         // 漢字の書きは、使い分けを理由に書く(先生の指示)ので、同じ選択肢の組の問題の理由に、正解の言葉が出てくるのはよい
         const text = b.q + (u.id === 'kaki' && b.others.some((o) => o[0] === a.ans) ? '' : b.why) + ((b.fig || '').match(/aria-label="([^"]*)"/) || ['', ''])[1];
         if (!words.every((w) => text.includes(w))) return;
+        if (TEGAKARI[a.id]) { tused[a.id] = 1; if (!TEGAKARI[a.id].test(text)) return; }
         const k = a.id + ' < ' + b.id;
         used[k] = 1;
         if (!MORE_OK[k]) fail(k, '正解の言葉(' + words.join('・') + ')が、ほかの問題の文に出てくる');
       });
     });
   });
+  Object.keys(TEGAKARI).forEach((k) => { if (!tused[k]) fail(k, 'TEGAKARI に、いらない行がある'); });
   Object.keys(MORE_OK).forEach((k) => { if (!used[k]) fail(k, 'MORE_OK に、いらない行がある'); });
 })();
 
@@ -460,9 +534,9 @@ JS.units.forEach((u) => {
 });
 // 問題のない単元・分野は一覧に出ない
 (function () {
-  JS.units.push({ id: 'kara', field: 'rika', name: 'から', forms: [], items: mk(3, () => ({ horyu: '理由' })) });
+  JS.units.push({ id: 'kara', field: 'jiji', name: 'から', forms: [], items: mk(3, () => ({ horyu: '理由' })) });
   const g = JS.groups(false, TODAY);
-  if (g.some((x) => x.field.id === 'rika')) fail('一覧', '出せる問題のない単元が出ている');
+  if (g.some((x) => x.field.id === 'jiji')) fail('一覧', '出せる問題のない単元が出ている');
   if (g.some((x) => !x.units.length)) fail('一覧', '単元のない分野が出ている');
   JS.units.pop();
 })();

@@ -243,3 +243,6 @@ u.gu { text-decoration: underline; text-decoration-thickness: 2px; text-underlin
 .zu .zg { stroke: var(--line); stroke-width: 1; }                 /* 目もりの線 */
 .zu .zr { fill: var(--bar); fill-opacity: .75; }                  /* 降水量の棒 */
 .zu .zt { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }   /* 気温の折れ線 */
+/* 理科の式と単位(H2O・Cu2+・m2 など。core/joushiki.js の JS.shiki)。小さい字で行の高さが変わらないようにする */
+.sk { white-space: nowrap; }
+.sk sub, .sk sup { font-size: .72em; line-height: 0; }
