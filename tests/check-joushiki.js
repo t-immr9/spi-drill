@@ -84,6 +84,14 @@ const EXPECT = {
   kagaku: {
     forms: { 1: 25, 2: 24, 3: 6, 4: 5 },
     themes: { 物質と気体: 18, 水溶液と状態変化: 14, '原子・分子と化学変化': 18, 'イオン・酸とアルカリ': 10 }
+  },
+  seibutsu: {
+    forms: { 1: 33, 2: 19, 3: 1, 4: 7 },
+    themes: { 植物: 16, 人の体: 17, '動物・細胞・遺伝': 22, 生物のつながり: 5 }
+  },
+  chigaku: {
+    forms: { 1: 22, 2: 27, 3: 3, 4: 8 },
+    themes: { 大地: 27, 天気: 16, 天体: 17 }
   }
 };
 const KUMI = ['音+音', '訓+訓', '音+訓', '訓+音'];   // 漢字の読み 形3 の選択肢
@@ -158,6 +166,12 @@ function recalcRika(c) {
     case 'kesshou': return { ans: sagasu((x) => c.b + x === c.a) + 'g', need: ['100gの水', '60℃で' + c.a + 'g', '20℃で' + c.b + 'g'] };
     case 'hozon': return { ans: sagasu((x) => c.c * 10 + x === (c.a + c.b) * 10) / 10 + 'g', need: ['塩酸' + c.a + 'g', '石灰石' + c.b + 'g', c.c + 'g'] };
     case 'dou': for (let g = 0; g < c.g; g += c.cu) n += c.cu + c.o; return { ans: n + 'g', need: [c.cu + ':' + c.o, c.g + 'gの銅'] };
+    // 丸 a 個・しわ b 個の組を、全部の数になるまで1組ずつ足す
+    case 'wariai': { let all = 0; for (; all < c.all; all += c.a + c.b) n += c.b; return { ans: all === c.all ? n + '個' : 'わりきれない', need: [c.a + ':' + c.b, '全部で' + c.all + '個'] }; }
+    case 'shingen': return { ans: sagasu((x) => x * c.s === c.km * c.s2) + 'km', need: [c.km + 'km', c.s + '秒', c.s2 + '秒', '比例'] };
+    case 'shitsudo': return { ans: sagasu((x) => c.max * x === c.ima * 100) + '%', need: [c.ima + 'gの水蒸気', c.max + 'g/m³'] };
+    // 24時間で1周(360度)もどることを使い、1時間分の角度を出してから足す
+    case 'hoshi': { const d = sagasu((x) => x * 24 === 360); for (let i = 0; i < c.h; i++) n += d; return { ans: '反時計回りに' + n + '度', need: ['1時間に約' + d + '度', c.h + '時間後'] }; }
   }
   return null;
 }
@@ -382,7 +396,10 @@ const MORE_OK = {
 const TEGAKARI = {
   'kagaku-001': /線香|燃やすはたらき/, 'kagaku-002': /石灰水/, 'kagaku-004': /におい|アルカリ性/, 'kagaku-009': /二酸化炭素が発生|二酸化炭素を発生/, 'kagaku-010': /水素を発生|水素が発生/,
   'kagaku-012': /空気の|空気に、/, 'kagaku-013': /磁石/, 'kagaku-034': /元素記号|Na(?![A-Z⁺])/, 'kagaku-037': /単体/, 'kagaku-038': /化合物/,
-  'kagaku-039': /混合物/, 'kagaku-040': /分子/, 'kagaku-044': /酸素と.{0,5}結びつ/, 'kagaku-046': /電気分解|−極|陰極/
+  'kagaku-039': /混合物/, 'kagaku-040': /分子/, 'kagaku-044': /酸素と.{0,5}結びつ/, 'kagaku-046': /電気分解|−極|陰極/,
+  'seibutsu-001': /種子にな/, 'seibutsu-002': /果実/, 'seibutsu-007': /光合成/, 'seibutsu-015': /柱頭/, 'seibutsu-019': /アンモニア|尿素/, 'seibutsu-026': /かべが/, 'seibutsu-034': /魚類|水にとけ/,
+  'seibutsu-044': /ひも/, 'seibutsu-046': /核/, 'seibutsu-049': /同じ個体|めしべ/, 'seibutsu-050': /何代|代を重ね/, 'seibutsu-056': /有機物|光合成/,
+  'chigaku-002': /深い所|深成岩/, 'chigaku-056': /液体の水|海がある/, 'chigaku-060': /いちばん大き|最大/
 };
 (function () {
   const used = {}, tused = {};

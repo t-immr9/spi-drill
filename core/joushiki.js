@@ -31,7 +31,9 @@
     'joushiki/shakai/seiji.js',
     'joushiki/shakai/keizai.js',
     'joushiki/rika/butsuri.js',
-    'joushiki/rika/kagaku.js'
+    'joushiki/rika/kagaku.js',
+    'joushiki/rika/seibutsu.js',
+    'joushiki/rika/chigaku.js'
   ];
 
   JS.units = [];
