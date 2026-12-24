@@ -23,6 +23,8 @@
     'joushiki/kokugo/kaki.js',
     'joushiki/kokugo/jukugo.js',
     'joushiki/kokugo/kotowaza.js',
+    'joushiki/kokugo/hinshi.js',
+    'joushiki/kokugo/bungaku.js',
     'joushiki/shakai/chiri.js',
     'joushiki/shakai/nihonshi.js',
     'joushiki/shakai/sekaishi.js',

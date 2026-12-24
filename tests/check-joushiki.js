@@ -42,12 +42,20 @@ const EXPECT = {
     themes: { 仕事と会社: 26, 学校とくらし: 21, ニュースと社会: 13 }
   },
   jukugo: {
-    forms: { 1: 15, 2: 25, 3: 20 },
-    themes: { 仕事と会社: 22, 学校とくらし: 21, ニュースと社会: 17 }
+    forms: { 1: 15, 2: 26, 3: 22 },
+    themes: { 仕事と会社: 23, 学校とくらし: 22, ニュースと社会: 18 }
   },
   kotowaza: {
-    forms: { 1: 12, 2: 15, 3: 43 },
-    themes: { 仕事と会社: 27, 学校とくらし: 31, ニュースと社会: 12 }
+    forms: { 1: 14, 2: 22, 3: 53 },
+    themes: { 仕事と会社: 33, 学校とくらし: 39, ニュースと社会: 17 }
+  },
+  hinshi: {
+    forms: { 1: 10, 2: 18, 3: 12, 4: 10 },
+    themes: { 品詞の説明: 10, 品詞の見分け: 18, 活用: 12, かかり方: 10 }
+  },
+  bungaku: {
+    forms: { 1: 14, 2: 12, 3: 14, 4: 14, 5: 6 },
+    themes: { 俳句: 14, 百人一首: 12, 古典の作品: 14, 近現代の作品: 14, きまりと基本: 6 }
   },
   chiri: {
     forms: { 1: 34, 2: 7, 3: 8, 4: 11 },
@@ -72,6 +80,9 @@ const EXPECT = {
 };
 const KUMI = ['音+音', '訓+訓', '音+訓', '訓+音'];   // 漢字の読み 形3 の選択肢
 const KUMITATE = ['似た意味の字を重ねる', '反対の意味の字を重ねる', '上の字が下の字を説明する', '下の字が「〜を」「〜に」にあたる'];   // 熟語・四字熟語 形1 の選択肢
+const HINSHI = ['動詞', '形容詞', '形容動詞', '名詞', '副詞', '連体詞', '接続詞', '感動詞', '助詞', '助動詞'];   // 品詞と言葉のきまり 形1・形2 の選択肢
+// 俳句・短歌・文学史 形1: 句の作者(なくなって70年以上たった人だけ)と、季節ごとの問題の数
+const HAIJIN = ['松尾芭蕉', '与謝蕪村', '小林一茶', '正岡子規', '夏目漱石'], KISETSU = { 春: 4, 夏: 3, 秋: 4, 冬: 3 };
 // 熟語・ことわざの単元: 例文の下線の中の□に、言葉を入れた形
 const sen1 = (it) => (it.q.match(/〔([^〔〕]+)〕/) || ['', ''])[1];
 const umeru = (it, s) => sen1(it).split(/□□□□|□/).join(s);
@@ -131,9 +142,11 @@ JS.units.forEach((u) => {
     if (labels.length !== 4) fail(w, '選択肢が4つでない');
     if (new Set(labels.map((s) => s.replace(/\s/g, ''))).size !== labels.length) fail(w, '選択肢が重なっている');
     if (!it.others.every((o) => str(o[0]) && str(o[1]))) fail(w, 'ほかの選択肢の、ちがう理由がない');
-    labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
+    // (品詞 形4 は、問題文の中の言葉から選ぶので、下で「問題文にあること」を確かめる)
+    if (!(u.id === 'hinshi' && it.form === 4)) labels.forEach((s) => { if (it.q.includes(s)) fail(w, '選択肢の言葉が問題文にそのままある: ' + s); });
     // 理由に正解の言葉がある(別の呼び名のかっこは、取って比べる)
-    it.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
+    // (百人一首の下の句は、理由に書かない。理由に作者がある)
+    if (!(u.id === 'bungaku' && it.form === 2)) it.ans.replace(/\(.*?\)/g, '').split(/ ― | → |、/).map((s) => s.replace(/^(暖流|寒流)は/, '')).forEach((s) => {
       if (u.formByNo[it.form].name !== '計算' && it.id !== 'chiri-008' && !it.q.includes('□') && !it.why.includes(s)) fail(w, '理由に正解の言葉がない: ' + s);
     });
     // 出典
@@ -175,7 +188,9 @@ JS.units.forEach((u) => {
     if (u.field === 'kokugo') {
       const sen = it.q.match(/〔[^〔〕]+〕/g) || [], naka = (sen[0] || '').slice(1, -1), kana = (s) => s.replace(/[^ぁ-ん]/g, '');
       if (!str(u.formByNo[it.form].ask)) fail(w, '問いの文(ask)がない');
-      if (sen.length !== 1 || /[〔〕]/.test(it.q.replace(sen[0], ''))) fail(w, '例文の下線が1か所でない');
+      // 説明や句を読んで選ぶ問題(品詞 形1、文学史)には、下線がない
+      const nashi = u.id === 'bungaku' || (u.id === 'hinshi' && it.form === 1);
+      if (nashi ? /[〔〕□]/.test(it.q) : sen.length !== 1 || /[〔〕]/.test(it.q.replace(sen[0], ''))) fail(w, nashi ? '下線のいらない問題に、下線か穴がある' : '例文の下線が1か所でない');
       if (!str(it.why) || /[〔〕]/.test(it.why + labels.join(''))) fail(w, '理由・選択肢に下線の印がある');
       if (u.id === 'yomi') {
         if (it.form === 3) { if (!labels.every((s) => KUMI.includes(s))) fail(w, '音と訓の組み合わせの選択肢がちがう'); }
@@ -201,6 +216,27 @@ JS.units.forEach((u) => {
         if (u.id === 'jukugo' && it.form === 2 && !labels.every((s) => s.length === 1)) fail(w, '穴うめの選択肢が一字でない');
         if ((it.form === 1 || it.form === 2) && u.id === 'kotowaza' && ana) fail(w, '意味を聞く問題に穴がある');
         if (it.src.some((s) => /wiktionary/.test(s[1])) && !str(it.memo)) fail(w, 'ウィクショナリーで確かめたのに、そのことがメモにない');
+      } else if (u.id === 'hinshi') {
+        if (it.form < 3 && !labels.every((s) => HINSHI.includes(s))) fail(w, '選択肢が品詞の名前でない');
+        if (it.form === 2 && /こんな|そんな|あんな|どんな|大きな|小さな|おかしな/.test(naka)) fail(w, '品詞の分け方が分かれる言葉');
+        if (it.form === 3 && (naka === '□') !== /^□に「.+」を入れます。/.test(it.ask || '')) fail(w, '活用の問いの文と、下線がちがう');
+        if (it.form === 4) {
+          const nokori = it.q.replace(/〔[^〔〕]+〕/, '');
+          if (!labels.every((s) => nokori.split(s).length === 2)) fail(w, 'かかる所の選択肢が、問題文に1回ずつ出てこない');
+          if (it.q.indexOf(it.ans) < it.q.indexOf('〕')) fail(w, 'かかる所が、下線より前にある');
+        }
+      } else if (u.id === 'bungaku') {
+        if (it.form === 1) {
+          if (!labels.every((s) => /^[^ ]+ ― [春夏秋冬]$/.test(s))) fail(w, '選択肢が「季語 ― 季節」の形でない');
+          if (!labels.every((s) => it.q.includes(s.split(' ― ')[0]))) fail(w, '選択肢の季語が、句の中にない');
+          if (!HAIJIN.includes((it.q.match(/\(([^()]+)\)$/) || [])[1])) fail(w, '句の作者がないか、使ってよい作者でない');
+        }
+        if (it.form === 2) {
+          if (!labels.every((s) => /^[^　]+　[^　]+$/.test(s)) || !/^[^　]+　[^　]+　[^　]+…$/.test(it.q)) fail(w, '上の句・下の句の書き方がちがう');
+          if (!/の歌。/.test(it.why) || !it.others.every((o) => /^\d+番の歌「/.test(o[1]))) fail(w, '歌の作者か、ほかの下の句の歌の番号がない');
+        }
+        // 日本史で聞いていること
+        if (/源氏物語|万葉集/.test([it.q].concat(labels).join())) fail(w, '日本史の単元で聞いていること');
       } else {
         if (!labels.every((s) => /[\u4e00-\u9fff]/.test(s) && kana(s) === kana(it.ans))) fail(w, '書きの選択肢の送りがながそろっていない');
         if (it.form < 3 ? !/^[ァ-ヶー]+$/.test(naka) : !/^[ァ-ヶー]+[ぁ-ん]+$/.test(naka) || kana(naka) !== kana(it.ans)) fail(w, '下線の言葉の書き方がちがう');
@@ -263,6 +299,11 @@ JS.units.forEach((u) => {
    正解の言葉が、ほかの問題の「生徒に見える文」に出てきたら失敗にする。
    読んで、答えのもれにならないと確かめたものだけ、下の MORE_OK に理由つきで書く(「正解の問題 < 言葉が出てくる問題」)。 */
 const MORE_OK = {
+  'bungaku-027 < bungaku-028': '「新古今和歌集」の名前の一部。最初の和歌集のことは書いていない(2026-12-24)',
+  'bungaku-041 < bungaku-013': '句の作者の名前があるだけで、作品のことは書いていない(2026-12-24)',
+  'bungaku-055 < bungaku-057': '切れ字の説明で、音の数や季節の言葉のことは書いていない(2026-12-24)',
+  'bungaku-055 < bungaku-060': '歳時記の説明で、音の数のことは書いていない(2026-12-24)',
+  'bungaku-059 < bungaku-032': '作者を聞くだけで、三大随筆の一つだとは書いていない(2026-12-24)',
   'chiri-001 < chiri-020': '「赤道に近い」とあるだけで、緯度0度の線の名前だとは書いていない(はじめの20問。先生の確認ずみ)',
   'chiri-049 < chiri-005': 'シドニーが首都でないと書いてあるだけで、気候や南半球のことは書いていない',
   'chiri-050 < chiri-060': 'アテネが首都だと書いてあるだけで、気温や雨のことは書いていない',
@@ -275,6 +316,7 @@ const MORE_OK = {
   const used = {};
   JS.units.forEach((u) => {
     const ansOf = {};
+    if (u.id === 'hinshi') return;   // 品詞の名前は、何度も正解になる(下の「国語: 品詞・文学史」で確かめる)
     if (u.items[0].go) return;   // 熟語・ことわざは、穴の一字ではなく、言葉ごと比べる(下の「国語: 熟語・ことわざ」)
     u.items.forEach((a) => {
       if (KUMI.includes(a.ans)) return;   // 音と訓の組み合わせは、答えが4種類しかない(下で2問ずつかを確かめる)
@@ -329,6 +371,18 @@ const MORE_OK = {
   });
   const n = count(JS.unitById.jukugo.items.filter((it) => it.form === 1), (it) => it.ans);
   if (KUMITATE.some((s) => !(n[s] >= 3))) fail('jukugo', '組み立ての4種類が、3問以上ずつでない');
+})();
+
+// 国語: 品詞・文学史(2026-12-24)
+(function () {
+  const H = JS.unitById.hinshi.items, B = JS.unitById.bungaku.items, f = (L, n) => L.filter((it) => it.form === n);
+  if (f(H, 1).map((it) => it.ans).sort().join() !== HINSHI.slice().sort().join()) fail('hinshi', '形1 が、10品詞を1問ずつになっていない');
+  if (HINSHI.some((s) => !f(H, 2).some((it) => it.ans === s))) fail('hinshi', '形2 に出てこない品詞がある');
+  const sen = f(H, 2).concat(f(H, 4)).map(sen1); if (new Set(sen).size !== sen.length) fail('hinshi', '同じ言葉を2回聞いている');
+  // 理由と問いの文に、形2 で聞く「言葉と品詞」の答えが出てこない(その問題をのぞく)
+  f(H, 2).forEach((a) => H.forEach((b) => { if (a !== b && (b.q + b.why).includes('「' + sen1(a) + '」') && (b.q + b.why).includes(a.ans)) fail(a.id + ' < ' + b.id, '聞いている言葉と品詞が、ほかの問題の文に出てくる'); }));
+  if (!same(count(f(B, 1), (it) => it.ans.slice(-1)), KISETSU)) fail('bungaku', '季節ごとの数がちがう');
+  const shimo = f(B, 2).map((it) => it.ans); f(B, 2).forEach((it) => it.others.forEach((o) => { if (shimo.includes(o[0])) fail(it.id, 'ほかの問題の正解の下の句が、選択肢にある'); }));
 })();
 
 /* ---- 2. 選択肢のまぜ方: 正解はちょうど1つで、ア〜エのどの位置にも 20〜30% ---- */
